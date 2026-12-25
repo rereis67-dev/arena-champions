@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Арена чемпионов</title>
+<meta name="claude:search" content="Арена чемпионов — браузерная фэнтези-игра на русском языке в духе Dota 2 Auto Gladiators. Игрок выбирает одного из пятнадцати героев с уникальными способностями, сильными и слабыми сторонами, покупает приёмы восьми школ, выбирает таланты, собирает реликвии и смотрит автоматические 3D-поединки с магическими эффектами против семи соперников, поднимается по лигам. Подходит для компьютера и телефона. Жанр: auto battler, арена героев, roguelike-сборки.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Philosopher:wght@700&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="view" aria-label="Арена"></canvas>
+<div id="nums" aria-hidden="true"></div>
+<div id="vig" aria-hidden="true"></div>
+<main id="ui"></main>
+<div id="ban" role="status"></div>
+<div id="modal" hidden></div>
+<div id="toast" role="status"></div>
+<section id="load"><div><h1>Арена чемпионов</h1><p id="loadt">Зажигаем руны арены</p><div class="bar"><i id="loadb"></i></div></div></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="js/stage.js">
+<link rel="modulepreload" href="js/rig.js">
+<link rel="modulepreload" href="js/arena.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/materials.js">
+<link rel="modulepreload" href="js/cape.js">
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/heroes.js">
+<link rel="modulepreload" href="js/match.js">
+<link rel="modulepreload" href="js/sim.js">
+<link rel="modulepreload" href="js/meta.js">
+<link rel="modulepreload" href="js/audio.js">
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
