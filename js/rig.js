@@ -11,10 +11,22 @@ const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
 const cache = {};
 // сжатая модель: gzip + разности соседних вершин
 async function unpack(u8) {
-  const b = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), V = new Uint8Array(b), n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
-  const D = (off, cnt, comp, sz) => { const s = 4 + n + off, r = V.slice(s, s + cnt * comp * sz); let k = 0; for (let c = 0; c < comp; c++) { let p = 0; for (let i = 0; i < cnt; i++) { if (sz === 2) { const q = r[k + i] | r[k + cnt + i] << 8; p = (p + ((q >>> 1) ^ -(q & 1))) & 65535; const o = s + (i * comp + c) * 2; V[o] = p & 255; V[o + 1] = p >> 8; } else { p = (p + r[k + i]) & 255; V[s + i * comp + c] = p; } } k += cnt * sz; } };
-  for (const g of H.groups) { D(g.pos, g.nv, 3, 2); D(g.uv, g.nv, 2, 2); D(g.idx, g.ni, 1, 2); if (g.idx2 !== undefined) D(g.idx2, g.ni2, 1, 2); D(g.nor, g.nv, 4, 1); D(g.col, g.nv, 4, 1); D(g.cur, g.nv, 1, 1); D(g.ji, g.nv, 4, 1); D(g.jw, g.nv, 4, 1); }
-  return b;
+  const V = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = new DataView(V.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(V.subarray(4, 4 + n))); let at = 4 + n;
+  // треугольники: байт на штуку — ребро из очереди и третья вершина (см. tools/mesh.mjs)
+  const tris = (ni, [nc, ne]) => {
+    let c = at, x = at + nc; at = x + ne; const I = new Uint16Array(ni), ea = new Uint16Array(16), eb = new Uint16Array(16), vs = new Uint16Array(16); let e = 0, w = 0, hi = -1, last = 0;
+    const vx = k => { let v; if (k === 0) v = last = ++hi; else if (k < 15) return vs[(w - k) & 15]; else { let z = 0, sh = 0, q; do { q = V[x++]; z |= (q & 127) << sh; sh += 7; } while (q > 127); v = last = last + (z & 1 ? -((z + 1) >> 1) : z >> 1); if (v > hi) hi = v; } vs[w++ & 15] = v; return v; };
+    for (let i = 0; i < ni; i += 3) { const k = V[c++]; let p, q, r; if (k < 240) { const s = (e - 1 - (k >> 4)) & 15; p = ea[s]; q = eb[s]; r = vx(k & 15); } else { p = vx(k & 15); q = vx(V[c++]); r = vx(V[c++]); } I[i] = p; I[i + 1] = q; I[i + 2] = r; ea[e & 15] = q; eb[e++ & 15] = p; ea[e & 15] = r; eb[e++ & 15] = q; ea[e & 15] = p; eb[e++ & 15] = r; } return I;
+  };
+  const wide = (nv, comp, k) => { const o = new Float32Array(nv * comp); for (let c = 0; c < comp; c++) { let p = 0; for (let i = 0, j = c; i < nv; i++, j += comp) { const q = V[at + i] | V[at + nv + i] << 8; p = (p + ((q >>> 1) ^ -(q & 1))) << 16 >> 16; o[j] = p / k; } at += nv * 2; } return o; };
+  const thin = (T, nv, comp, k) => { const o = new T(nv * comp); for (let c = 0; c < comp; c++) { let p = 0; for (let i = 0, j = c; i < nv; i++, j += comp) { p = p + V[at++] & 255; o[j] = k ? (p << 24 >> 24) / k : p; } } return o; };
+  H.geos = H.groups.map(({ mat, nv, ni, x, ni2, x2 }) => {
+    const i1 = tris(ni, x), i2 = x2 && tris(ni2, x2), G = new THREE.BufferGeometry(), A = (nm, a, c, z) => G.setAttribute(nm, new THREE.BufferAttribute(a, c, z));
+    A('position', wide(nv, 3, 8000), 3); A('duv', wide(nv, 2, 2048), 2); A('normal', thin(Float32Array, nv, 3, 63), 3); A('tint', thin(Uint8Array, nv, 4), 4, true); A('cur', thin(Int8Array, nv, 1), 1, true); A('skinIndex', thin(Uint8Array, nv, 4), 4); A('skinWeight', thin(Uint8Array, nv, 4), 4, true); G.setIndex(new THREE.BufferAttribute(i1, 1));
+    let L = G; if (i2) { L = new THREE.BufferGeometry(); for (const k in G.attributes) L.setAttribute(k, G.attributes[k]); L.setIndex(new THREE.BufferAttribute(i2, 1)); } // облегчённая сетка для боя: те же вершины, меньше треугольников
+    return { mat, G, L };
+  });
+  return H;
 }
 // тень: все части героя одной грубой сеткой, рисуется одним вызовом
 function shade(geos) {
@@ -23,24 +35,10 @@ function shade(geos) {
 }
 const shadeM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 export function loadModel(base, id) {
-  return cache[id] ??= fetch(`${base}m/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).catch(e => { delete cache[id]; throw e; }).then(async ({ b64, z }) => {
-    const t = atob(b64), u8 = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u8[i] = t.charCodeAt(i); const b = z ? await unpack(u8) : u8.buffer;
-    const n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n;
-    h.geos = h.groups.map(g => {
-      const s = (T, k, c) => { const at = o + g[k], len = c * T.BYTES_PER_ELEMENT; return at % T.BYTES_PER_ELEMENT ? new T(b.slice(at, at + len)) : new T(b, at, c); };
-      const G = new THREE.BufferGeometry(), p = s(Int16Array, 'pos', g.nv * 3), P = new Float32Array(p.length); for (let i = 0; i < p.length; i++) P[i] = p[i] / 8000;
-      const u = s(Int16Array, 'uv', g.nv * 2), U = new Float32Array(u.length); for (let i = 0; i < u.length; i++) U[i] = u[i] / 2048;
-      const A = (nm, a, c, z) => G.setAttribute(nm, new THREE.BufferAttribute(a, c, z));
-      A('position', P, 3); A('normal', s(Int8Array, 'nor', g.nv * 4), 4, true); A('duv', U, 2); A('tint', s(Uint8Array, 'col', g.nv * 4), 4, true); A('cur', s(Int8Array, 'cur', g.nv), 1, true);
-      A('skinIndex', s(Uint8Array, 'ji', g.nv * 4), 4); A('skinWeight', s(Uint8Array, 'jw', g.nv * 4), 4, true); G.setIndex(new THREE.BufferAttribute(s(Uint16Array, 'idx', g.ni), 1));
-      // нормаль three читает как vec3 — берём первые три компоненты
-      const N = G.attributes.normal, n3 = new Float32Array(g.nv * 3); for (let i = 0; i < g.nv; i++) { n3[i * 3] = N.array[i * 4] / 127; n3[i * 3 + 1] = N.array[i * 4 + 1] / 127; n3[i * 3 + 2] = N.array[i * 4 + 2] / 127; } A('normal', n3, 3);
-      let L = G; if (g.idx2 !== undefined) { L = new THREE.BufferGeometry(); for (const k in G.attributes) L.setAttribute(k, G.attributes[k]); L.setIndex(new THREE.BufferAttribute(s(Uint16Array, 'idx2', g.ni2), 1)); } // облегчённая сетка для боя: те же вершины, меньше треугольников
-      return { mat: g.mat, G, L };
-    });
-    if (h.groups[0]?.idx2 !== undefined) h.shade = shade(h.geos);
-    return h;
-  });
+  return cache[id] ??= fetch(`${base}m/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(async ({ b64 }) => {
+    const t = atob(b64), u8 = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u8[i] = t.charCodeAt(i);
+    const h = await unpack(u8); if (h.groups[0]?.x2) h.shade = shade(h.geos); return h;
+  }).catch(e => { delete cache[id]; throw e; });
 }
 const t1 = new V3(), t2 = new V3(), t3 = new V3(), mA = new M4(), mB = new M4(), qT = new Q4();
 // поворот, переводящий пару (d0,r0) в (d1,r1)
