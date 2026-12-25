@@ -7,10 +7,15 @@ const TEX = { bronze: 'metal', hair: 'fur', eye: 'skin', bone: 'stone', crystal:
 export const tex = {}, clock = { value: 0 };
 // цвета контрового света меняет сцена: слева — сторона Света, справа — сторона Тьмы
 export const rim = { uRimA: { value: new THREE.Color(.55, .85, 1.0) }, uRimB: { value: new THREE.Color(1.0, .42, .22) }, uRimK: { value: 1 } };
+// для быстрого старта крупные картинки сначала приходят уменьшенными, полные подставляет fullTextures()
+const FIRST = { gnrm: 'gnrm_s.webp', mail: 'mail_s.webp', damask: 'damask_s.webp', ground: 'ground.webp', gmask: 'gmask.webp', stone: 'stone.webp' };
+export async function fullTextures(base, quiet) {
+  for (const n of ['gnrm', 'mail', 'damask']) { const t = await new THREE.TextureLoader().loadAsync(`${base}tex/${n}.jpg`).catch(() => null); if (!t) continue; while (!quiet()) await new Promise(r => setTimeout(r, 400)); tex[n].dispose(); tex[n].image = t.image; tex[n].needsUpdate = true; }
+}
 export async function loadTextures(base, onStep, aniso = 4) {
   const L = new THREE.TextureLoader();
   await Promise.all(['skin', 'leather', 'metal', 'cloth', 'fur', 'wood', 'stone', 'mail', 'damask', 'ground', 'gnrm', 'gmask'].map(async n => {
-    const t = await L.loadAsync(`${base}tex/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = n === 'ground' ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex[n] = t; onStep?.();
+    const t = await L.loadAsync(`${base}tex/${FIRST[n] || n + '.jpg'}`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = n === 'ground' ? THREE.SRGBColorSpace : THREE.NoColorSpace; tex[n] = t; onStep?.();
   }));
 }
 export const PERTURB = `

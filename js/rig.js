@@ -34,8 +34,8 @@ function shade(geos) {
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(J), 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(W), 4, true)); G.setIndex(I); G.setDrawRange(0, 0); return G;
 }
 const shadeM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
-export function loadModel(base, id) {
-  return cache[id] ??= fetch(`${base}m/${id}.json`).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(async ({ b64 }) => {
+export function loadModel(base, id, low) {
+  return cache[id] ??= fetch(`${base}m/${id}.json`, low ? { priority: 'low' } : undefined).then(r => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json(); }).then(async ({ b64 }) => {
     const t = atob(b64), u8 = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u8[i] = t.charCodeAt(i);
     const h = await unpack(u8); if (h.groups[0]?.x2) h.shade = shade(h.geos); return h;
   }).catch(e => { delete cache[id]; throw e; });
