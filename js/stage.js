@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadTextures, material } from './materials.js';
 import { Rig, loadModel, Human, Beast, setShells } from './rig.js';
-import { Arena, skyMesh, SUN, SKY, R } from './arena.js';
+import { Arena, skyMesh, SUN, SKY, R, cut } from './arena.js';
 import { FX, hue, HUE } from './fx.js';
 import { Cape } from './cape.js';
 const V = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -214,7 +214,7 @@ export class Stage {
     // оба бойца всегда в кадре: расстояние считается по настоящему повороту камеры
     if (this.mode === 'fight' && U[0] && U[1] && !this.over) { let need = 0; const sa = Math.sin(k.a), ca = Math.cos(k.a); for (const u of U) { const x = u.pos.x - k.x, z = u.pos.z - k.z; need = Math.max(need, (Math.abs(x * ca - z * sa) + .55) / (tv * asp * Math.max(.4, fw)) + x * sa + z * ca); } need = Math.min(need, 19); if (need > k.d) k.d += s === 1 ? need - k.d : Math.min((need - k.d) * (1 - Math.exp(-dt * 14)), dt * 11); }
     this.shake *= Math.exp(-dt * 6); const sh = this.reduce ? 0 : this.shake * .022, T = this.arena.t; let dd = k.d, px = k.x + Math.sin(k.a) * dd, pz = k.z + Math.cos(k.a) * dd; const rr = Math.hypot(px, pz), lim = R - 1.3; if (rr > lim) { k.over = rr - lim; } const hh = k.h + (rr > lim ? (rr - lim) * .78 + 1.2 * Math.min(1, (rr - lim)) : 0);
-    c.position.set(px + Math.sin(T * 41) * sh, hh + Math.sin(T * 37 + 1) * sh, pz + Math.sin(T * 43 + 2) * sh); c.lookAt(k.x, k.y, k.z); c.setViewOffset(innerWidth, innerHeight, (p.r - p.l) / 2, (p.b - p.t) / 2, innerWidth, innerHeight);
+    c.position.set(px + Math.sin(T * 41) * sh, hh + Math.sin(T * 37 + 1) * sh, pz + Math.sin(T * 43 + 2) * sh); c.lookAt(k.x, k.y, k.z); cut.uCut.value = Math.max(1.2, k.d * .5, k.d - 5); c.setViewOffset(innerWidth, innerHeight, (p.r - p.l) / 2, (p.b - p.t) / 2, innerWidth, innerHeight);
     const sx = this.sun, tx = 10.4 / this.q.shadow, S = this.sb ??= (() => { const z = SUN.clone().normalize(), x = new V(0, 1, 0).cross(z).normalize(); return [x, z.clone().cross(x), z]; })(), q = this.sv2 ??= new V(); q.set(k.x, .5, k.z); const s0 = Math.round(q.dot(S[0]) / tx) * tx, s1 = Math.round(q.dot(S[1]) / tx) * tx, s2 = q.dot(S[2]); sx.target.position.set(0, 0, 0).addScaledVector(S[0], s0).addScaledVector(S[1], s1).addScaledVector(S[2], s2); sx.position.copy(sx.target.position).addScaledVector(SUN, 20); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert();
   }
   render() { this.post.render(this.scene, this.cam, this.cam.position.distanceTo(new V(this.cc.x, this.cc.y, this.cc.z))); }
