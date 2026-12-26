@@ -1,13 +1,14 @@
 // Матч: 8 участников, лавка приёмов, золото, опыт, реликвии, ставки. Состояние — чистый JSON.
 import { TECHS, TECH, FIGHTERS, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, MAX_TECH_LEVEL, SCHOOLS, TIER } from './data.js';
 import { EVENTS, MODES, mastery } from './meta.js';
-import { RUNES, RUNE } from './runes.js';
+import { RUNES, RUNE, LANDS } from './runes.js';
 import { rng, Fight, quick, odds, schoolCounts } from './sim.js';
 
 export const XP = [0, 4, 8, 14, 22, 32];       // опыт до следующего ранга
 export const SLOTS = [3, 4, 5, 6, 7, 8];
 export const ODDS = [[88, 12, 0], [74, 25, 1], [60, 34, 6], [48, 39, 13], [36, 43, 21], [26, 43, 31]];
 export const SHOP = 5, REROLL = 1, XP_COST = 4, MAX_RANK = 6, LIFE = 100;
+const FLAT = ['nail', 'medal']; // реликвии без ступеней
 export const HABIT = .55; // как часто соперник выбирает любимую тактику
 const NAMES = ['Одрик', 'Хальма', 'Бес', 'Рутгар', 'Ясень', 'Скорна', 'Тихий', 'Велена', 'Гнат', 'Ирма', 'Корвус', 'Дол'];
 
@@ -15,23 +16,34 @@ export class Match {
   constructor(data) { Object.assign(this, data); }
   static create(fighter, seed = (Math.random() * 2 ** 31) | 0, o = {}) {
     const mode = o.mode || 'full', q = mode !== 'full', life = MODES[mode].life, lg = o.lg ?? 2, ml = mastery(o.xp || 0).l;
-    const g = new Match({ v: 2, seed, n: 0, round: q ? 3 : 1, mode, lg, day: o.day || 0, life0: life, env: null, rev: -1, over: false, place: 0, bet: null, relicOffer: null, relicK: 0, sch: null, last: null, log: [] });
+    const g = new Match({ v: 2, seed, n: 0, round: q ? 3 : 1, mode, lg, day: o.day || 0, life0: life, env: null, rev: -1, over: false, place: 0, bet: null, relicOffer: null, relicK: 0, land: null, landOffer: null, sch: null, last: null, log: [] });
     const names = g.shuffle(NAMES), pool = g.shuffle(FIGHTERS.map(f => f.id).filter(i => i !== fighter));
     g.players = Array.from({ length: 8 }, (_, i) => ({ id: i, name: i ? names[i] : 'Вы', fighter: i ? pool[i - 1] : fighter, life, gold: (q ? 16 : 5) + (i === 0 && ml >= 2 ? 2 : 0), xp: 0, rank: q ? 3 : 1, lux: -1, ml: i ? 0 : ml, free: i === 0 && ml >= 4 ? 1 : 0, streak: 0,
       techs: {}, relics: [], tal: [null, null, null], aw: 0, tac: 1, shop: [], locked: false, lastFoe: -1, place: 0, skill: i ? Math.min(.98, .3 + lg * .09 + g.rand() * .4) : 1, wins: 0, rt: {}, buff: {}, rune: null, rc: 0, disc: 0, ran: 0 }));
-    // в матче участвуют семь школ из девяти; любимая школа героя всегда среди них
-    const love = FIGHTER[fighter].love[0]; g.sch = [love, ...g.shuffle(Object.keys(SCHOOLS).filter(s => s !== love)).slice(0, 6)];
+    // в матче участвуют шесть школ из восьми; любимая школа героя всегда среди них
+    const love = FIGHTER[fighter].love[0]; g.sch = [love, ...g.shuffle(Object.keys(SCHOOLS).filter(s => s !== love)).slice(0, 5)];
     for (const p of g.players) { g.roll(p); if (q) { const r = g.shuffle(RELICS.map(x => x.id)).slice(0, 3); if (p.id) p.relics.push(r[0]); else g.relicOffer = r; } }
-    g.plan(); g.bots();
+    g.landOffer = g.shuffle(LANDS.map(x => x.id)).slice(0, 3); g.plan();
     return g;
   }
+  // --- земля: голосуют все, голос игрока считается за два, при равенстве побеждает его выбор. Соперники закупаются после голосования
+  vote(id) {
+    const o = this.landOffer; if (!o?.includes(id)) return null;
+    this.votes = this.players.map(p => (p.id ? o[this.int(3)] : id)); const n = x => this.votes.filter(v => v === x).length + (x === id ? 1.5 : 0);
+    const L = this.land = [...o].sort((a, b) => n(b) - n(a))[0]; this.landOffer = null;
+    for (const p of this.players) { if (L === 'hoard') p.gold += 8; if (L === 'row') p.free++; if (L === 'armory') for (const r of p.relics) if (!FLAT.includes(r)) p.rt[r] = this.tier(0); }
+    if (L === 'armory' && this.relicOffer) { const c = this.shuffle(RELICS.map(r => r.id).filter(r => !FLAT.includes(r) && !this.relicOffer.includes(r))); this.relicOffer = this.relicOffer.map(r => (FLAT.includes(r) ? c.pop() : r)); this.relicK = this.tier(0); } if (L === 'tempest' && this.round >= 3 && !this.trial && !this.env) this.env = this.event();
+    this.bots(); return L;
+  }
+  tier(k) { return Math.min(TIER.length - 1, k + (this.land === 'armory' ? 1 : 0)); }
+  event(was) { const e = Object.keys(EVENTS).filter(x => x !== was); return e[this.int(e.length)]; }
   rand() { return rng(this.seed + 7919 * ++this.n)(); }
   int(n) { return Math.floor(this.rand() * n); }
   shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = this.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   get me() { return this.players[0]; }
   alive() { return this.players.filter(p => p.life > 0); }
   slots(p) { return SLOTS[p.rank - 1] + (p.relics.includes('medal') ? 1 : 0); }
-  build(p) { return { fighter: p.fighter, techs: p.techs, relics: p.relics, rt: p.rt, buff: p.buff, talents: p.tal, awake: p.aw, tac: p.tac, round: this.round, env: this.env, ai: p.id ? .12 + .12 * (this.lg ?? 2) : .4, will: p.ml >= 6 ? 1 : 0, aura: p.ml >= 3 }; }
+  build(p) { return { fighter: p.fighter, techs: p.techs, relics: p.relics, rt: p.rt, buff: p.buff, talents: p.tal, awake: p.aw, tac: p.tac, round: this.round, env: this.env, land: this.land, ai: p.id ? .12 + .12 * (this.lg ?? 2) : .4, will: p.ml >= 6 ? 1 : 0, aura: p.ml >= 3 }; }
 
   // --- руны: на каждом третьем обновлении лавки, с 10-го раунда — на каждом втором
   main(p) { const n = schoolCounts(p.techs); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
@@ -51,7 +63,7 @@ export class Match {
     });
     // золотая карта: даёт сразу два уровня за обычную цену
     if (!p.ran && !f.min && !f.school) { p.rune = null; if (++p.rc % (this.round < 10 ? 3 : 2) === 0) { const c = RUNES.filter(r => !r.can || r.can(this, p)); p.rune = c[this.int(c.length)].id; } }
-    p.lux = -1; if (this.rand() < (p.ml >= 8 ? .2 : .1)) { const i = this.int(SHOP), id = p.shop[i]; if (id && (p.techs[id] || 0) <= MAX_TECH_LEVEL - 2) p.lux = i; }
+    p.lux = -1; if (this.rand() < (p.ml >= 8 ? .2 : .1) * (this.land === 'smithy' ? 2 : 1)) { const i = this.int(SHOP), id = p.shop[i]; if (id && (p.techs[id] || 0) <= MAX_TECH_LEVEL - 2) p.lux = i; }
   }
   canBuy(p, i) {
     const id = p.shop[i]; if (!id) return 'пусто';
@@ -64,7 +76,7 @@ export class Match {
   sellPrice(p, id) { return Math.max(1, RARITY[TECH[id].r].cost * p.techs[id] - 1); }
   sell(p, id) { if (!p.techs[id]) return false; p.gold += this.sellPrice(p, id); delete p.techs[id]; return true; }
   rollCost(p) { return p.free ? 0 : REROLL; }
-  reroll(p) { const c = this.rollCost(p); if (p.gold < c) return false; p.gold -= c; if (!c) p.free = 0; this.roll(p); p.locked = false; return true; }
+  reroll(p) { const c = this.rollCost(p); if (p.gold < c) return false; p.gold -= c; if (!c) p.free--; this.roll(p); p.locked = false; return true; }
   addXp(p, n) { if (p.rank >= MAX_RANK) return; p.xp += n; while (p.rank < MAX_RANK && p.xp >= XP[p.rank]) { p.xp -= XP[p.rank]; p.rank++; } if (p.rank >= MAX_RANK) p.xp = 0; }
   // развилка таланта, которую игрок ещё не выбрал
   fork(p) { const i = TALENT_RANKS.findIndex((r, i) => p.rank >= r && p.tal[i] == null); return i; }
@@ -76,14 +88,14 @@ export class Match {
   buyXp(p) { if (p.gold < XP_COST || p.rank >= MAX_RANK) return false; p.gold -= XP_COST; this.addXp(p, 4); return true; }
   income(p) {
     const s = Math.abs(p.streak);
-    return { base: 5 + Math.min(4, Math.floor(this.round / 3)), interest: Math.min(5, Math.floor(p.gold / 10)), streak: s >= 6 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0, relic: p.relics.reduce((a, r) => a + Math.round((RELIC[r].gold || 0) * TIER[p.rt[r] || 0]), 0) };
+    return { base: 5 + Math.min(4, Math.floor(this.round / 3)), interest: Math.min(this.land === 'mint' ? 8 : 5, Math.floor(p.gold / 10)), streak: s >= 6 ? 3 : s >= 4 ? 2 : s >= 2 ? 1 : 0, relic: p.relics.reduce((a, r) => a + Math.round((RELIC[r].gold || 0) * TIER[p.rt[r] || 0]), 0) };
   }
 
   // Пары на раунд. В дни испытаний все бьются с одинаковым врагом.
   plan() {
     this.trial = TRIALS[this.round] || null; this.bet = null; const was = this.env; this.env = null; this.feature = null; this.pairs = [];
     if (this.trial) return;
-    if (this.round >= 3 && this.rand() < .7) { const e = Object.keys(EVENTS).filter(x => x !== was); this.env = e[this.int(e.length)]; }
+    if (this.round >= 3 && this.rand() < (this.land === 'tempest' ? 1 : .7)) this.env = this.event(was);
     let best = null;
     for (let k = 0; k < 12; k++) {
       const a = this.shuffle(this.alive().map(p => p.id)), pairs = []; let bad = 0;
@@ -107,10 +119,10 @@ export class Match {
   }
   // Засчитать раунд. mine — завершённый бой игрока.
   settle(mine) {
-    const feud = this.env === 'feud', loss = (win, hpLeft) => Math.round((3 + this.round * .75 + 9 * hpLeft) * (feud ? 1.5 : 1)), res = []; let rev = false;
+    const feud = this.env === 'feud', blood = this.land === 'blood', loss = (win, hpLeft) => Math.round((3 + this.round * .75 + 9 * hpLeft) * (feud ? 1.5 : 1) * (blood ? 1.3 : 1)), res = []; let rev = false;
     const apply = (p, won, foe, hp) => {
       p.streak = won ? Math.max(1, p.streak + 1) : Math.min(-1, p.streak - 1);
-      const d = won ? 0 : loss(won, hp); p.life = Math.max(0, p.life - d); const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0; p.gold += pity; if (won) { p.wins++; p.gold += 1 + (this.env === 'gold' ? 4 : feud ? 3 : 0); }
+      const d = won ? 0 : loss(won, hp); p.life = Math.max(0, p.life - d); const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0; p.gold += pity; if (won) { p.wins++; if (this.land === 'grove') p.life = Math.min(this.life0, p.life + 2); p.gold += 1 + (blood ? 2 : 0) + (this.env === 'gold' ? 4 : feud ? 3 : 0); }
       if (p.id === 0 && foe >= 0) { if (!won) this.rev = foe; else if (this.rev === foe) { rev = true; this.rev = -1; p.gold += 2; } }
       res.push({ id: p.id, won, foe, d, pity });
     };
@@ -128,8 +140,8 @@ export class Match {
     const left = this.alive(); if (left.length === 1) left[0].place = 1;
     this.last = { round: this.round, res, bet: this.bet, inc: {}, rev, env: this.env };
     if (this.me.place) { this.over = true; this.place = this.me.place; return this.last; }
-    for (const p of this.alive()) { const inc = this.income(p); if (p.id === 0) this.last.inc = inc; p.gold += inc.base + inc.interest + inc.streak + inc.relic + (p.id && this.lg >= 4 ? 1 : 0); p.free = p.ml >= 4 ? 1 : 0; p.ran = p.disc = 0; p.rune = null; p.buff = {}; this.addXp(p, 2); if (!p.locked) this.roll(p); p.locked = false; }
-    if (RELIC_ROUNDS.includes(this.round)) { const k = RELIC_ROUNDS.indexOf(this.round); for (const p of this.alive()) { const o = this.shuffle(RELICS.filter(r => !p.relics.includes(r.id) && !(k && (r.id === 'nail' || r.id === 'medal'))).map(r => r.id)).slice(0, 3); if (p.id === 0) { this.relicOffer = o; this.relicK = k; } else this.give(p, o[this.int(3)], k); } }
+    for (const p of this.alive()) { const inc = this.income(p); if (p.id === 0) this.last.inc = inc; p.gold += inc.base + inc.interest + inc.streak + inc.relic + (p.id && this.lg >= 4 ? 1 : 0); p.free = (p.ml >= 4 ? 1 : 0) + (this.land === 'row' ? 1 : 0); p.ran = p.disc = 0; p.rune = null; p.buff = {}; this.addXp(p, this.land === 'academy' ? 4 : 2); if (!p.locked) this.roll(p); p.locked = false; }
+    if (RELIC_ROUNDS.includes(this.round)) { const k = this.tier(RELIC_ROUNDS.indexOf(this.round)); for (const p of this.alive()) { const o = this.shuffle(RELICS.filter(r => !p.relics.includes(r.id) && !(k && FLAT.includes(r.id))).map(r => r.id)).slice(0, 3); if (p.id === 0) { this.relicOffer = o; this.relicK = k; } else this.give(p, o[this.int(3)], k); } }
     this.round++; this.plan(); this.bots();
     return this.last;
   }
