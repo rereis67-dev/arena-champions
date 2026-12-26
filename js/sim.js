@@ -1,5 +1,6 @@
 // Боевая симуляция. Не знает ничего о графике: только состояние и поток событий.
-import { TECH, FIGHTER, FOES, RELIC, SCHOOLS, techVals } from './data.js';
+import { TECH, FIGHTER, FOES, RELIC, SCHOOLS, TIER, techVals } from './data.js';
+import { SHARD, OATH_RES } from './world.js';
 import { ORDERS, WILL_MAX, WILL_RATE } from './meta.js';
 
 export function rng(seed) {
@@ -21,7 +22,7 @@ export function makeFighter(build, side) {
   const m = {
     side, base, style: base.style, max: base.hp * grow * (build.foe ? 1 : 1.3), atkBase: base.atk * grow, asBase: base.as, armor: base.armor + (build.foe ? 0 : (r - 1) * .6),
     reach: base.reach, speed: base.speed, atkPct: 0, hpPct: 0, asPct: 0, crit: 5, critMul: 170, dodge: 0, block: 0, leech: 0, regen: 0, regenPct: 0, powerPct: 0,
-    energy: 0, energyPct: 0, pen: 0, thorns: 0, dotRes: 0, magRes: 0, tenacity: 0, boltPct: 0, startShield: 0, antiBlock: 0, stunPct: 0, outPct: 0, cloak: 0,
+    energy: 0, energyPct: 0, pen: 0, thorns: 0, dotRes: 0, magRes: 0, tenacity: 0, boltPct: 0, startShield: 0, antiBlock: 0, stunPct: 0, outPct: 0, cloak: 0, chaosPct: 0, chaosP: 0, res: Math.min(20, OATH_RES * (build.oaths || 0)),
     shieldS: 0, bleed: 0, bleedT: 0, burnS: 0, poisonS: 0, slowV: 0, slowT: 0, stunT: 0, blind: 0, chillS: 0, chillT: 0, frozenT: 0, stoneT: 0, silT: 0, spinT: 0, spinN: 0, invT: 0, downT: 0, rootT: 0, windT: 0, dash: null, wardS: 0, wardMax: 0, stack: 0, k: { ...base.k },
     tac: build.tac | 0, awake: build.awake ? 1 : 0, stormN: 0, x: 0, y: side ? 5.2 : -5.2, cd: .3, swing: null, dead: false, techs: [], tiers: {}, wolf: null, dealt: {}, healed: 0, combo: 0,
     will: 1 + (build.will || 0), willK: build.env === 'crowd' ? 2 : 1, guardT: 0, furyT: 0, ai: build.ai ?? .4, aura: build.aura || build.awake ? 1 : 0,
@@ -32,7 +33,10 @@ export function makeFighter(build, side) {
   const bonus = s => (m.tiers[s] ? SCHOOLS[s].bonus[m.tiers[s] - 1] : 0);
   for (const id in techs) { const t = TECH[id], v = techVals(t, techs[id]); m.techs.push({ t, v, mem: {}, next: t.every ? (t.first ?? t.every * .6) : 0 }); t.stat?.(m, v); }
   const own = { t: base, v: [], mem: {} }; base.stat?.(m); m.techs.push(own);
-  for (const id of build.relics || []) { const t = RELIC[id]; t.stat?.(m); m.techs.push({ t, v: [], mem: {} }); }
+  for (const id of build.relics || []) { const t = RELIC[id], k = TIER[build.rt?.[id] || 0]; if (t.stat) { const w = k > 1 ? { ...m } : 0; t.stat(m); if (w) for (const q in w) if (typeof w[q] === 'number' && m[q] !== w[q]) m[q] = w[q] + (m[q] - w[q]) * k; } m.techs.push({ t, v: [], mem: {} }); }
+  for (const id of build.shards || []) { const t = SHARD[id]; t.stat?.(m, build); m.techs.push({ t, v: [], mem: {}, next: t.every ? t.every * .5 : 0 }); }
+  if (build.buff) { m.outPct += build.buff.out || 0; m.startShield += build.buff.shield || 0; m.energy += build.buff.energy || 0; }
+  if (build.land === 'giants') m.hpPct += 30; if (build.land === 'spring') m.energyPct += 25;
   (build.talents || []).forEach((c, i) => { if (c != null) base.tal?.[i]?.[c].f(m); });
   if (build.awake) base.aw?.f(m); if (m.tac === 3) m.energy += 35; if (build.env === 'mana') m.energy += 50; if (build.env === 'moon') m.leech += 15;
   m.dodge = Math.min(60, m.dodge + bonus('shadow') + (build.env === 'mist' ? 14 : 0)); m.crit += bonus('shadow');
@@ -40,7 +44,7 @@ export function makeFighter(build, side) {
   m.atkPct += bonus('pack'); m.hpPct += bonus('pack');
   m.weaken = bonus('chain');
   m.max = Math.round(m.max * (1 + m.hpPct / 100)); m.hp = m.max0 = m.max; m.atk = m.atk0 = m.atkBase * (1 + m.atkPct / 100);
-  m.power = 1 + m.powerPct / 100;
+  m.power = 1 + m.powerPct / 100; m.chaosP = m.tiers.chaos ? bonus('chaos') : 0; m.blast = (60 + r * 13) * (1 + (m.chaosPct + bonus('chaos')) / 100);
   m.shieldS = m.max * (bonus('wall') + m.startShield) / 100; if (m.k.ward) m.wardS = m.wardMax = m.max * m.k.ward / 100;
   m.tick = (base.tick || []).map(t => ({ t, next: t.first }));
   m.bonus = bonus;
@@ -76,6 +80,8 @@ export class Fight {
     if (f.chillS >= m.k.need) { f.chillS = 0; f.frozenT = this.stun(m, f, m.k.fr, 'ice') || 0; this.fx('freeze', m, f, { d: f.frozenT }); this.hurt(m, f, m.atk * m.k.burst, 'magic', 'freeze'); if (m.k.back && this.dist() < 4) this.leap(m, f, 4); }
   }
   stone(m, f, t) { f.stoneT = this.stun(m, f, t, 'stone') || 0; }
+  // хаос копится у владельца; каждые 100 очков — взрыв чистого урона по врагу
+  chaos(m, f, n) { m.chaosP += n; for (let i = 0; m.chaosP >= 100 && i < 3 && !f.dead && !m.dead; i++) { m.chaosP -= 100; this.fx('chaos', m, f); this.hurt(m, f, m.blast * m.power, 'pure', 'chaos'); if (!f.dead) this.call('chaos', m, f); } }
   silence(m, f, t) { if (f.spinT > 0) return; f.silT = t; this.emit('silence', { who: f.side, d: t }); }
   cleanse(m) { m.bleed = m.burnS = m.poisonS = m.slowT = m.chillS = m.silT = m.frozenT = m.stoneT = 0; m.stunT = 0; }
   // порывы: тратят очки воли, которые копятся по ходу боя
@@ -119,7 +125,7 @@ export class Fight {
     else if (type === 'magic') n *= 60 / (60 + Math.max(0, f.armor) * .4) * (1 - f.magRes / 100);
     else if (type === 'dot' && src !== 'heat') n *= (1 - f.dotRes / 100) * (src === 'burn' ? 1 - f.magRes / 100 : 1);
     n *= 1 - f.weaken / 100; if (beats(m.tac, f.tac)) n *= 1 + EDGE / 100; if (src === 'ult') { if (m.tac === 3) n *= 1.3; } else if (f.tac === 2 && this.time < 9 && src !== 'heat') n *= .74;
-    if (f.cloak > this.time) n *= .5; if (f.guardT > 0 && (type === 'phys' || type === 'magic')) n *= .45;
+    if (f.cloak > this.time) n *= .5; if (f.res && src !== 'heat') n *= 1 - f.res / 100; if (f.guardT > 0 && (type === 'phys' || type === 'magic')) n *= .45;
     let left = n; if (f.wardS > 0 && type !== 'pure' && src !== 'heat') { const w = Math.min(f.wardS, left * f.k.abs / 100); f.wardS -= w; left -= w; }
     if (f.shieldS > 0) { const s = Math.min(f.shieldS, left); f.shieldS -= s; left -= s; }
     f.hp -= left; m.dealt[src] = (m.dealt[src] || 0) + n;

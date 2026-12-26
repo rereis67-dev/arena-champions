@@ -8,6 +8,7 @@ export const SCHOOLS = {
   storm:   { name: 'Гроза',   color: '#6d9fc4', at: [2, 3, 5], bonus: [15, 35, 70], text: 'молнии наносят +{0}% урона' },
   pack:    { name: 'Стая',    color: '#a17a4c', at: [2, 3, 5], bonus: [8, 16, 30],  text: '+{0}% атаки и здоровья' },
   chain:   { name: 'Оковы',   color: '#5f8c86', at: [2, 3, 5], bonus: [8, 15, 26],  text: 'враг наносит на {0}% меньше урона' },
+  chaos:   { name: 'Хаос',    color: '#b45ad0', at: [2, 3, 5], bonus: [25, 50, 100], text: 'старт с {0} хаоса, взрыв хаоса сильнее на {0}%' },
 };
 
 export const RARITY = {
@@ -85,6 +86,12 @@ export const TECHS = [
     on: { every: (S, m, f, v) => { S.fx('bash', m, f); f.energy = Math.max(0, f.energy - v[0]); S.interrupt(f); S.hurt(m, f, v[1], 'phys', 'break'); } } },
   { id: 'verdict', school: 'chain', r: 3, name: 'Приговор', v: [[35, 20], [20, 12]], d: '+{0}% урона по замедленным и оглушённым. Ваши оглушения дольше на {1}%.', stat: (m, v) => { m.stunPct += v[1]; },
     out: (m, f, v) => (f.stunT > 0 || f.slowT > 0 ? v[0] : 0) },
+  // Хаос: 100 очков — взрыв чистого урона
+  { id: 'rift', school: 'chaos', r: 1, i: 16, name: 'Трещина', v: [[11, 6]], d: 'Каждый удар даёт {0} хаоса. На 100 хаос взрывается чистым уроном.', on: { hit: (S, m, f, v) => S.chaos(m, f, v[0]) } },
+  { id: 'hex', school: 'chaos', r: 1, i: 39, name: 'Кожа бездны', v: [[10, 6]], d: 'Каждый полученный удар даёт {0} хаоса.', on: { struck: (S, m, f, v) => S.chaos(m, f, v[0]) } },
+  { id: 'hunger', school: 'chaos', r: 2, i: 17, name: 'Голод бездны', v: [[7, 4], [22, 12]], every: 4, d: 'Каждые 4 с отнимает у врага {0} энергии и даёт {1} хаоса.', on: { every: (S, m, f, v) => { f.energy = Math.max(0, f.energy - v[0]); S.chaos(m, f, v[1]); } } },
+  { id: 'wither', school: 'chaos', r: 2, i: 36, name: 'Увядание', v: [[6, 3]], d: 'Каждый взрыв хаоса снижает атаку врага на {0}%, до 5 раз.', on: { chaos: (S, m, f, v, t) => { if ((t.n = (t.n || 0) + 1) <= 5) f.atk -= f.atk0 * v[0] / 100; } } },
+  { id: 'doom', school: 'chaos', r: 3, i: 31, name: 'Роковой час', v: [[9, 3], [30, 20]], d: 'Взрывы хаоса сильнее на {1}% и добивают врага, у которого меньше {0}% здоровья.', stat: (m, v) => { m.chaosPct += v[1]; }, on: { chaos: (S, m, f, v) => { if (!f.dead && f.hp < f.max * v[0] / 100) S.hurt(m, f, f.hp * 3 + f.shieldS * 3 + 50, 'pure', 'doom', { show: 1 }); } } },
 ];
 export const TECH = Object.fromEntries(TECHS.map(t => [t.id, t]));
 
@@ -107,6 +114,9 @@ export const RELICS = [
   { id: 'cloak', name: 'Плащ беглеца', d: 'Первые 5 с боя вы получаете вдвое меньше урона.', stat: m => { m.cloak = 5; } },
   { id: 'nail', name: 'Ржавый гвоздь', d: 'Удары накладывают 1 кровотечения и 0,5 яда.', on: { hit: (S, m, f) => { S.bleed(m, f, 1); S.poison(m, f, .5); } } },
 ];
+// ступени реликвий: I, II, III. Числа в описании растут вместе с эффектом
+export const TIER = [1, 1.35, 1.7], TIERN = ['', 'II', 'III'];
+export const relicText = (r, t = 0) => (!t || r.id === 'nail' || r.id === 'medal' ? r.d : r.d.replace(/\d+(,\d+)?/g, n => num(Math.round(parseFloat(n.replace(',', '.')) * TIER[t] * 10) / 10)));
 export const RELIC = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
 export const techVals = (t, l) => t.v.map(([a, b]) => Math.round((a + b * (l - 1)) * 10) / 10);
