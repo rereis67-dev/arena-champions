@@ -1,7 +1,7 @@
 // Материалы в духе живописного фэнтези: цвет лепки в вершинах, тёплый свет и холодная тень, яркая контровая кромка, свечение.
 import * as THREE from 'three';
 const KIND = { // rough, metal, сила нормали, повтор uv, контраст детали
-  skin: [.50, 0, .30, 1, .20], leather: [.58, 0, .8, 1, .45], metal: [.32, .84, .55, .8, .46], mail: [.40, .80, 1.15, 1, .95], bronze: [.30, .85, .4, .8, .35], cloth: [.86, 0, .8, 1, .38], hair: [.44, 0, .38, 1.2, .20], fur: [.85, 0, .9, 1, .5], wood: [.66, 0, .8, 1, .55], eye: [.2, 0, .1, 1, .1], bone: [.46, 0, .6, 1.4, .4], crystal: [.12, 0, .2, .7, .2], glow: [.5, 0, 0, 1, 0], paint: [.62, 0, 0, 1, 0],
+  skin: [.50, 0, .30, 1, .20], leather: [.58, 0, .8, 1, .45], metal: [.31, .86, .42, .8, .40], mail: [.40, .80, 1.15, 1, .95], bronze: [.30, .85, .4, .8, .35], cloth: [.86, 0, .60, 2.1, .34], hair: [.44, 0, .38, 1.2, .20], fur: [.85, 0, .9, 1, .5], wood: [.66, 0, .8, 1, .55], eye: [.2, 0, .1, 1, .1], bone: [.46, 0, .6, 1.4, .4], crystal: [.12, 0, .2, .7, .2], glow: [.5, 0, 0, 1, 0], paint: [.62, 0, 0, 1, 0],
 };
 const TEX = { bronze: 'metal', hair: 'fur', eye: 'skin', bone: 'stone', crystal: 'stone', glow: 'skin', paint: 'skin' };
 export const tex = {}, clock = { value: 0 };
@@ -46,10 +46,10 @@ export function material(kind, shared, fur, grit) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uTex,uOrn; uniform vec4 uHead,uFaceO; uniform vec3 uBrow,uLip; uniform vec4 uEye,uEyeC; uniform float uBlood,uFlash,uPow,uTintK,uIce,uGhost,uBurnE,uT,uRimK; uniform vec3 uTintC,uRimA,uRimB; varying vec4 vT; varying float vC; varying vec2 vD; varying vec3 vR; vec3 gTx,gT2,gDm; float gWear,gBl; ${PERTURB}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        gTx=texture2D(uTex,vD*${rep.toFixed(2)}).xyz; gT2=${MICRO[kind] ? `texture2D(uTex,vD*${(rep * 3.7).toFixed(2)}+.21).xyz` : 'vec3(.5)'}; gDm=${kind === 'cloth' ? 'texture2D(uOrn,vD*.80).xyz' : 'vec3(.5,.5,0.)'}; float dt=${MICRO[kind] ? 'gTx.z*.68+gT2.z*.32' : 'gTx.z'}; vec3 big=texture2D(uTex,vD*.23+.37).xyz;
+        gTx=texture2D(uTex,vD*${rep.toFixed(2)}).xyz; gT2=${MICRO[kind] ? `texture2D(uTex,vD*${(rep * 3.7).toFixed(2)}+.21).xyz` : 'vec3(.5)'}; gDm=${kind === 'cloth' ? 'texture2D(uOrn,vD*1.25).xyz; float dk=smoothstep(1.15,.30,vR.y)*.75+.12; gDm=vec3((gDm.xy-.5)*dk+.5,gDm.z*dk)' : 'vec3(.5,.5,0.)'}; float dt=${MICRO[kind] ? 'gTx.z*.68+gT2.z*.32' : 'gTx.z'}; vec3 big=texture2D(uTex,vD*.23+.37).xyz;
         vec3 bc=vT.rgb; float ao=vT.a, cav=clamp(-vC*1.7,0.,1.); gWear=clamp(vC*1.5-.12+(dt-.5)*.5,0.,1.);
         bc*=mix(1.,.55+dt*.9,${con.toFixed(2)})*mix(1.,.80+big.z*.4,.6);
-        ${kind === 'cloth' ? 'bc=mix(bc*.93,bc*1.55+vec3(.012,.010,.008),gDm.z*.62);' : ''}${kind === 'mail' ? 'bc*=smoothstep(.02,.30,gTx.z)*.9+.1;' : ''}
+        ${kind === 'cloth' ? 'bc=mix(bc*.96,bc*1.5+vec3(.012,.010,.008),gDm.z*.50);' : ''}${kind === 'mail' ? 'bc*=smoothstep(.02,.30,gTx.z)*.9+.1;' : ''}
         bc*=mix(.74,1.10,smoothstep(.05,1.75,vR.y));
         ${grit && kind !== 'glow' ? 'float gg=texture2D(uTex,vR.xy*.9+vR.z*.6).z*.6+texture2D(uTex,vR.zy*2.3+.4).z*.4; bc=mix(vec3(dot(bc,vec3(.3,.59,.11))),bc,.80)*mix(.46,1.02,smoothstep(.25,.72,gg));' : ''}
         ${kind === 'glow' || kind === 'paint' ? '' : `float lum=dot(bc,vec3(.3,.59,.11)); vec3 deep=mix(vec3(lum),bc,1.25)*vec3(.40,.30,.46); bc=mix(deep,bc,smoothstep(.12,.95,ao)); bc=mix(bc,bc*vec3(.42,.34,.44),cav*.75);
@@ -60,15 +60,16 @@ export function material(kind, shared, fur, grit) {
         diffuseColor.rgb=bc;`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*(1.24-gTx.z*.30-gT2.z*.20-gDm.z*.30)${metal ? '+(1.-vT.a)*.3-gWear*.12' : ''},.10,1.); roughnessFactor=mix(roughnessFactor,.32,gBl*.6);`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor=metalness*(1.-gBl*.9)${metal ? '*(1.-clamp((1.-vT.a)*.5,0.,.5))' : ''};`)
-      .replace('#include <normal_fragment_maps>', nrm ? `normal=perturb(normal,-vViewPosition,vD*${rep.toFixed(2)},((gTx.xy-.5)*-${(nrm * 1.7).toFixed(2)}${MICRO[kind] ? `+(gT2.xy-.5)*-${(nrm * MICRO[kind] * 1.7).toFixed(2)}` : ''}${kind === 'cloth' ? '+(gDm.xy-.5)*-.9' : ''})*faceDirection);` : '')
+      .replace('#include <normal_fragment_maps>', nrm ? `normal=perturb(normal,-vViewPosition,vD*${rep.toFixed(2)},((gTx.xy-.5)*-${(nrm * 1.7).toFixed(2)}${MICRO[kind] ? `+(gT2.xy-.5)*-${(nrm * MICRO[kind] * 1.7).toFixed(2)}` : ''}${kind === 'cloth' ? '+(gDm.xy-.5)*-.6' : ''})*faceDirection);` : '')
       .replace('#include <aomap_fragment>', `float occ=vT.a; reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ*occ; reflectedLight.directDiffuse*=mix(1.,occ,.5); reflectedLight.directSpecular*=mix(1.,occ,.7);
-        ${kind === 'skin' ? 'reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.10,.03,.015)*occ;' : ''}`)
+        ${kind === 'skin' ? 'float wl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse+=diffuseColor.rgb*(vec3(.09,.035,.02)+vec3(.42,.12,.06)*smoothstep(-.40,.02,wl)*smoothstep(.50,.06,wl))*occ;' : ''}`)
       .replace('#include <opaque_fragment>', `
         vec3 vd=normalize(vViewPosition); float nv=min(1.,abs(dot(normal,vd))); vec3 wn=inverseTransformDirection(normal,viewMatrix); float fr=pow(max(0.,1.-nv),2.4);
         float up=smoothstep(-.55,.75,wn.y); vec3 rc=mix(uRimA,uRimB,smoothstep(-.45,.45,wn.z));
-        outgoingLight+=rc*uRimK*fr*(.30+.85*up)*mix(vec3(.30),diffuseColor.rgb*1.6+.10,.65)*vT.a*${metal ? '1.5' : kind === 'skin' ? '1.35' : '1.05'};
+        outgoingLight+=rc*uRimK*fr*(.30+.85*up)*mix(vec3(.30),diffuseColor.rgb*1.6+.10,.65)*vT.a*${metal ? '1.15' : kind === 'skin' ? '1.25' : '1.0'};
         ${kind === 'paint' ? 'outgoingLight+=vT.rgb*(.42+uPow*.2);' : ''}
-        ${kind === 'hair' ? 'outgoingLight+=diffuseColor.rgb*.11;' : ''}
+        ${kind === 'cloth' ? 'outgoingLight+=diffuseColor.rgb*(.10+.9*vec3(1.,.93,.82))*pow(1.-nv,3.)*.55*vT.a*(.35+.65*up);' : ''}
+        ${kind === 'hair' ? `{ vec3 q0=dFdx(vViewPosition),q1=dFdy(vViewPosition); float s0=dFdx(vD.x),s1=dFdy(vD.x); vec3 T=q0*s1-q1*s0; float tl=dot(T,T); outgoingLight+=diffuseColor.rgb*.11; if(tl>1e-14){ T=normalize(T*inversesqrt(tl)+normal*(gTx.z-.5)*.35); vec3 L0=directionalLights[0].direction,H0=normalize(L0+vd); float th=dot(T,H0),sn=sqrt(max(0.,1.-th*th)),nl=smoothstep(-.25,.5,dot(normal,L0)); outgoingLight+=(vec3(.30,.28,.25)*pow(sn,46.)*.45+diffuseColor.rgb*.8*pow(sn,10.))*nl*vT.a*vT.a*.42; } }` : ''}
         ${kind === 'eye' ? 'float ir=length(vec2(abs(vR.x)-uEye.x,vR.y-uEye.y)/max(uEye.w,.01)); outgoingLight+=vT.rgb*uEyeC.a*(1.+uPow*.8)*(.62*smoothstep(.0068,.0050,ir)*smoothstep(.0012,.0030,ir)+.10*smoothstep(.013,.005,ir));' : ''}
         ${kind === 'glow' ? 'outgoingLight=vT.rgb*(1.7+.35*sin(uT*3.+vR.y*9.)+uPow*1.8)*(.75+.6*nv);' : ''}
         ${kind === 'crystal' ? 'float ing=texture2D(uTex,vD*.6+vR.xy*.35).z; outgoingLight=outgoingLight*.75+vT.rgb*(.16+.9*pow(max(0.,1.-nv),1.6)+.55*smoothstep(.55,.85,ing)+uPow*.5);' : ''}
