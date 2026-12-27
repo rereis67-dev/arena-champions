@@ -1,18 +1,18 @@
 svg.emblem,.hb-head .hb-meta svg.emblem {
   display:inline-block; vertical-align:middle; width:1.45em; height:1.45em;
-  padding:2px; margin-right:4px; color:color-mix(in srgb,var(--school) 48%,white);
-  background:color-mix(in srgb,var(--school) 32%,#070d14);
-  border:1px solid var(--school); border-radius:34%; stroke-width:2;
+  padding:1px; margin-right:4px; color:var(--school);
+  background:#080f1b;
+  border:1px solid color-mix(in srgb,var(--school) 60%,#080f1b); border-radius:25%;
 }
 .hb-head>svg.emblem { width:46px; height:46px; padding:6px }
 .ic.seal {
   --rim:color-mix(in srgb,var(--c) 68%,white);
-  background:radial-gradient(ellipse at 38% 24%,color-mix(in srgb,var(--school) 46%,#10151f),#0b121d 95%);
+  background:radial-gradient(ellipse at 38% 24%,#1a293e,#080f1b 95%);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 68%,#141821);
 }
 .ic.seal>svg {
   display:block; width:100%; height:100%; padding:0;
-  color:color-mix(in srgb,var(--school) 44%,white); stroke-width:2.2;
+  color:var(--school);
 }
 .ic.seal:has(.lv)>svg { height:86% }
 .ic.seal .lv { gap:1px; bottom:7%; left:10%; right:10% }

@@ -46,9 +46,12 @@
   .schools .bans { white-space:nowrap }
   .schools>div { gap:3px; width:min(272px,100%) }
   .schools .school-row [data-preview] { min-height:24px; padding:2px 5px }
-  .schools .school-row .emblem { height:15px; width:15px }
+  .schools .school-row .emblem { height:17px; width:17px; border:0 }
   .shop .cards .card[data-school] { padding-block:6px; gap:7px }
   .shop .cards .card p { margin-top:2px }
+}
+@media(max-width:820px) and (min-height:520px) and (max-height:740px) {
+  .schools>div { width:100% }
 }
 @media(min-width:1024px) and (max-width:1239px) and (min-height:640px) {
   .shop .cards .card[data-school] .tx { max-height:clamp(180px,29vh,250px); padding-inline:4px }
@@ -78,12 +81,11 @@
   }
   .shop .school-gain { filter:drop-shadow(0 2px 2px #0009) }
   .shop .school-gain .emblem {
-    width:27px; height:29px; margin:0; padding:5px; border:0;
+    width:27px; height:29px; margin:0; padding:3px; border:0;
     clip-path:polygon(50% 0,100% 24%,100% 76%,50% 100%,0 76%,0 24%);
-    background:linear-gradient(160deg,var(--school),color-mix(in srgb,var(--school) 40%,#111627));
-    color:white;
+    background:#080f1b;
   }
-  .shop .gain-tier .emblem { color:#fff5ae }
+  .shop .gain-tier { filter:drop-shadow(0 0 2px #ffe079) drop-shadow(0 0 1px #ffe079) }
   .shop .cards .school-gain span,.shop .cards .rarity {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
   }
