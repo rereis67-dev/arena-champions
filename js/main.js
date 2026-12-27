@@ -629,7 +629,39 @@ function herow() { const f = FIGHTER[sel]; open(`<div class="li hd">${pt(f.id)}<
 function abilw(i) { const f = FIGHTER[g ? g.me.fighter : sel], a = abil(f, +i, g?.me.tal); open(`<div class="li hd">${ic(f.id + i, 0, i == 2 ? 'ult' : '')}<div><h2>${a.name}</h2><p>${i == 2 ? 'Коронный приём, 100 энергии' : 'Способность героя'}</p></div></div><p class="lead">${a.d}</p>${i == 2 ? `<div class="li">${ic(f.id + 2, 0, 'ult aw')}<p><b style="color:#ffe7a8">Пробуждение: ${f.aw.name}.</b> ${nb(f.aw.d)}${g?.me.aw ? ' Уже действует.' : ` Ранг ${AWAKE_RANK}, ${AWAKE_COST} золота, в дереве талантов.`}</p><span></span></div>` : ''}${endb}`); }
 function tree() { const f = FIGHTER[g ? g.me.fighter : sel], t = g?.me.tal || [], fk = g ? g.fork(g.me) : -1, row = i => { const o = c => { const T = f.tal[i][c], st = t[i] === c ? 'on' : t[i] != null ? 'off' : fk === i ? 'can' : ''; return `<button class="${st}" ${fk === i ? `data-a="tal:${i}${c}"` : 'tabindex="-1"'}><b>${T.name}</b><p>${T.d}</p></button>`; }; return `<div class="tr">${o(0)}<span class="n ${g && g.me.rank >= TALENT_RANKS[i] ? 'on' : ''}">${TALENT_RANKS[i]}</span>${o(1)}</div>`; };
   open(`<div class="li hd">${pt(f.id)}<div><h2>${fk >= 0 ? 'Выберите талант' : 'Дерево талантов'}</h2><p>${f.name}. Развилки открываются на рангах ${TALENT_RANKS.join(', ')}</p></div></div><div class="treeb"><button class="aw ${g?.me.aw ? 'on' : g?.canWake(g.me) ? 'can' : ''}" ${g && g.canWake(g.me) ? 'data-a="wake"' : 'tabindex="-1"'}>${ic(f.id + 2, 0, 'ult aw')}<span><b>Пробуждение: ${f.aw.name}</b><p>${nb(f.aw.d)}</p></span>${g?.me.aw ? '' : `<em>${g && g.canWake(g.me) ? `<span class="g">${AWAKE_COST}</span>` : `ранг ${AWAKE_RANK}`}</em>`}</button><div class="cap"><span>Закрыть слабость</span><span>Усилить сильное</span></div>${[2, 1, 0].map(row).join('')}</div>${fk >= 0 ? '<div class="end"><button class="b" data-a="close">Решить позже</button></div>' : ''}`); }
-// выборы игрока по очереди: земля, реликвия, талант
+function overviewRelic(p, id) {
+  const tier = p.rt[id] || 0, relic = RELIC[id];
+  const name = `${relic.name} ${TIERN[tier]}`.trim();
+  return `<button class="stat-relic" aria-label="${name}" data-effect="${relicText(relic, tier)}">${ic(id)}</button>`;
+}
+function hideRelicTip() {
+  modal.querySelector('#relic-tip')?.remove();
+  modal.querySelector('[aria-describedby="relic-tip"]')?.removeAttribute('aria-describedby');
+}
+function showRelicTip(button) {
+  hideRelicTip();
+  const tip = document.createElement('aside');
+  tip.id = 'relic-tip';
+  tip.setAttribute('role', 'tooltip');
+  const name = document.createElement('b');
+  name.textContent = button.getAttribute('aria-label');
+  tip.append(name, button.dataset.effect);
+  modal.append(tip);
+  button.setAttribute('aria-describedby', tip.id);
+  const r = button.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.max(8, Math.min(r.left + (r.width - w) / 2, innerWidth - w - 8))}px`;
+  tip.style.top = `${r.top >= h + 16 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)}px`;
+}
+for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout', 'click']) modal.addEventListener(event, e => {
+  const button = e.target.closest('.stat-relic');
+  if (!button || button.contains(e.relatedTarget) || (event.startsWith('pointer') && e.pointerType === 'touch')) return;
+  if (event === 'pointerout' || event === 'focusout') {
+    if (button.hasAttribute('aria-describedby')) hideRelicTip();
+  } else showRelicTip(button);
+});
+modal.addEventListener('scroll', hideRelicTip, true);
+addEventListener('resize', hideRelicTip);
+
 function overview(tab = 'summary') {
   const schools = tab === 'schools';
   const order = [...g.players].sort((a, b) => b.life - a.life || a.place - b.place);
@@ -651,7 +683,7 @@ function overview(tab = 'summary') {
         <td><button class="stat-tree" data-a="scout:${p.id}" title="${talents.join(' · ') || 'Нет талантов'}">${svg.tree}${talents.length}</button></td>
         <td><div class="stat-strip">${top.map(s => `<span title="${SCHOOLS[s].name}">${emblem(s)}${p.schoolPoints[s]}</span>`).join('') || '–'}</div></td>
         <td title="Активные / изученные">${learned.filter(id => inMatch(TECH[id])).length} / ${learned.length}</td>
-        <td><div class="stat-strip">${p.relics.map(id => `<span title="${RELIC[id].name} · ${relicText(RELIC[id], p.rt[id])}">${ic(id)}</span>`).join('') || '–'}</div></td>
+        <td><div class="stat-strip">${p.relics.map(id => overviewRelic(p, id)).join('') || '–'}</div></td>
         <td>${p.aw ? 'Да' : '–'}</td>`;
     return `<tr class="${!p.id ? 'self' : ''} ${p.life ? '' : 'out'}">${hero}${cells}</tr>`;
   }).join('');

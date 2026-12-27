@@ -27,6 +27,14 @@
 .stat-tree,.stat-strip { margin:auto; justify-content:center }
 .stat-tree svg { width:24px; height:24px; color:#ffd889 }
 .stat-strip .ic { width:32px; height:32px }
+.stat-relic { display:flex; border-radius:6px }
+.stat-relic:is(:hover,:focus-visible) { outline:2px solid #ffe296 }
+#relic-tip {
+  position:fixed; z-index:6; pointer-events:none; width:min(280px,100vw - 16px);
+  padding:10px 13px; border:1px solid #92afd5; border-radius:10px; background:#101d35;
+  color:#edf4ff; font-size:15px; line-height:1.35; box-shadow:0 5px 20px #0009;
+}
+#relic-tip b { display:block; margin-bottom:4px; color:#ffe296; font-size:17px }
 .stat-strip .emblem { margin:0; width:27px; height:27px }
 .overview .inactive { opacity:.55 }
 .overview p { font-size:13px; color:#d9e5f4; margin:10px 0 0 }
