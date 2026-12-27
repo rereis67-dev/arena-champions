@@ -7,6 +7,7 @@ import { rng, Fight, odds, schoolCounts, pointsFromLevels, addSchoolPoints } fro
 export const XP = [0, 4, 8, 14, 22, 32];       // опыт до следующего ранга
 export const SHOP = 5, REROLL = 1, XP_COST = 4, MAX_RANK = 6, LIFE = 100;
 export const CUBE_COST = RARITY[1].cost;
+export const lossCap = rank => 3 + Math.floor(1.5 * rank);
 const FLAT = ['nail', 'medal']; // реликвии без ступеней
 const legacySchools = { butcher: 'injury', wall: 'shield', shadow: 'crit', brazier: 'fury', snake: 'poison', storm: 'ultimate', pack: 'attack', chain: 'frost' };
 const schoolKey = s => legacySchools[s] || s;
@@ -226,10 +227,13 @@ export class Match {
   }
   // Засчитать раунд. mine — завершённый бой игрока.
   settle(mine, duels = this.duels(mine)) {
-    const feud = this.env === 'feud', blood = this.land === 'blood', loss = (win, hpLeft) => Math.round((3 + this.round * .75 + 9 * hpLeft) * (feud ? 1.5 : 1) * (blood ? 1.3 : 1)), res = []; let rev = false;
+    const feud = this.env === 'feud', blood = this.land === 'blood', res = []; let rev = false;
+    const multiplier = (feud ? 1.5 : 1) * (blood ? 1.3 : 1);
     const apply = (p, won, foe, hp) => {
       p.streak = won ? Math.max(1, p.streak + 1) : Math.min(-1, p.streak - 1);
-      const d = won ? 0 : loss(won, hp); p.life = Math.max(0, p.life - d);
+      const cap = lossCap(p.rank);
+      const d = won ? 0 : Math.min(p.life, cap, Math.round(cap * (.6 + .4 * hp) * multiplier));
+      p.life -= d;
       const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0;
       if (won) {
         p.wins++;
