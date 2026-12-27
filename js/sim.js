@@ -276,6 +276,14 @@ export class Fight {
     const c = { amount: (n + m.healFlat) * m.healFactor * (this.time > this.heat ? .4 : 1), src };
     this.call('beforeHeal', m, f, c);
     if (!(c.amount > 0)) return 0;
+    if (m.respite?.until) {
+      m.respite.balance += c.amount * 2;
+      return 0;
+    }
+    return this.applyHeal(m, f, c);
+  }
+  applyHeal(m, f, c) {
+    const { src } = c;
     const h = Math.max(0, Math.min(c.amount, m.max - m.hp));
     m.hp += h; m.healed += h;
     if (src === 'regen') {
@@ -351,6 +359,14 @@ export class Fight {
         }
       }
     }
+    // Откладываем только потерю здоровья после щитов, включая остаток первого удара.
+    const r = f.respite;
+    if (r && (r.until || f.hp - left <= f.max * r.threshold)) {
+      const immediate = r.until ? 0 : Math.max(0, f.hp - f.max * r.threshold);
+      r.until ??= this.time + r.duration;
+      r.balance -= left - immediate;
+      left = immediate;
+    }
     f.hp -= left;
     m.damageTotal += n;
     const stacks = src === 'poison' ? f.stacks.poisonS : src === 'burn' ? f.stacks.burnS : src === 'bleed' ? f.stacks.bleed : null;
@@ -396,7 +412,21 @@ export class Fight {
   }
   step() {
     if (this.over) return;
-    this.time += DT; this.tick++; this.each((m, f) => { m.will = Math.min(WILL_MAX, m.will + DT * WILL_RATE * m.willK); this.think(m, f); });
+    this.time += DT; this.tick++;
+    for (const m of this.f) {
+      const r = m.respite;
+      if (!r?.until || this.time + 1e-8 < r.until) continue;
+      m.respite = null;
+      const f = this.f[1 - m.side];
+      // Урон уже учтён у источника, а модификаторы лечения применены при накоплении.
+      if (r.balance > 0) this.applyHeal(m, f, { amount: r.balance, src: 'art99' });
+      else {
+        m.hp += r.balance;
+        if (m.hp <= 0) this.die(m, f);
+      }
+      if (this.over) return;
+    }
+    this.each((m, f) => { m.will = Math.min(WILL_MAX, m.will + DT * WILL_RATE * m.willK); this.think(m, f); });
     if (this.env === 'storm' && this.tick % 60 === 40) { const t = this.f[this.rand() < .5 ? 0 : 1], o = this.f[1 - t.side]; if (t.downT <= 0) { this.emit('bolt', { who: o.side, on: t.side }); this.hurt(o, t, t.max * .055, 'dot', 'sky', { show: 1 }); if (this.over) return; } }
     const first = this.rand() < .5 ? 0 : 1;
     for (const i of [first, 1 - first]) { if (!this.over) this.act(this.f[i], this.f[1 - i]); }

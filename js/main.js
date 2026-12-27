@@ -429,6 +429,7 @@ function STAT(f) {
   const S = (v, c, t, n) => v ? [c, t, n] : 0;
   const injury = f.injury + f.permInjury, barrier = f.barrier + f.permBarrier;
   return [
+    S(f.respite?.until, '#82efad', 'Час взаймы'),
     S(f.guardT > 0, '#8fc4ff', 'щит'), S(f.furyT > 0, '#ff8a5c', 'ярость'),
     S(f.frozenT > 0, '#8fe0ff', 'заморожен'), S(f.stoneT > 0, '#c9c9bd', 'камень'),
     S(f.silT > 0, '#ff9a5a', 'немота'), S(f.stunT > 0 && !(f.frozenT > 0) && !(f.stoneT > 0), '#ffe066', 'оглушён'),

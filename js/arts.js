@@ -29,17 +29,6 @@ function trance(S, m, f, v, t) {
   }
 }
 
-function respite(S, m, f, v, t) {
-  if (!t.until && m.hp > 0 && m.hp <= m.max * .18) {
-    t.until = S.time + 1.5;
-    t.balance = 0;
-  } else if (S.time >= t.until && !t.ended) {
-    t.ended = true;
-    if (t.balance > 0) S.heal(m, t.balance, 'art99');
-    if (t.balance < 0) S.hurt(f, m, -t.balance, 'pure', 'art99');
-  }
-}
-
 function reversal(S, m, f, v, t) {
   if (t.used || m.hp <= 0 || m.hp >= m.max * .4) return;
   t.used = true;
@@ -207,12 +196,8 @@ export const ARTS = [
   { id: 'art98', school: 'healing', r: 2, name: 'Живой родник', v: [[35, 80, 160], [4, 6, 10]], d: 'Каждые 0,8 с восстанавливаете {0} здоровья. Каждое исцеление сильнее на {1}.',
     stat(m, v) { m.healFlat += v[1]; },
     on: { tick(S, m, f, v, t) { if (pulse(S, t, .8)) S.heal(m, v[0], 'art98'); } } },
-  { id: 'art99', school: 'healing', r: 3, name: 'Час взаймы', v: [], d: 'Впервые при 18% здоровья или ниже на 1,5 с откладываете урон и исцеление. При расчёте исцеление удваивается.',
-    on: {
-      damaged: respite, tick: respite,
-      taking(S, m, f, v, t, c) { if (S.time < t.until) { t.balance -= c.n; c.n = 0; } },
-      beforeHeal(S, m, f, v, t, c) { if (S.time < t.until) { t.balance += c.amount * 2; c.amount = 0; } },
-    } },
+  { id: 'art99', school: 'healing', r: 3, name: 'Час взаймы', v: [], d: 'Один раз за бой при 18% здоровья на 1,5 с откладываете урон и исцеление, включая часть удара ниже порога. При расчёте исцеление удваивается.',
+    stat(m) { m.respite = { threshold: .18, duration: 1.5, balance: 0 }; } },
   { id: 'art100', school: 'healing', r: 3, name: 'Терновый венец', v: [], d: 'Каждую секунду наносите магический урон в размере 40% исцеления за эту секунду. Шанс повторить исцеление — 20%.',
     on: {
       heal(S, m, f, v, t, c) {
