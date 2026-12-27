@@ -9,6 +9,7 @@ export const XP = [0, 4, 8, 14, 22, 32];       // опыт до следующе
 export const SHOP = 5, REROLL = 1, XP_COST = 4, MAX_RANK = 6, LIFE = 100;
 export const CUBE_COST = RARITY[1].cost;
 export const lossCap = rank => 3 + Math.floor(1.5 * rank);
+export const baseLoss = rank => Math.round(lossCap(rank) * .8);
 const FLAT = ['nail', 'medal']; // реликвии без ступеней
 const legacySchools = { butcher: 'injury', wall: 'shield', shadow: 'crit', brazier: 'fury', snake: 'poison', storm: 'ultimate', pack: 'attack', chain: 'frost' };
 const schoolKey = s => legacySchools[s] || s;
@@ -230,24 +231,24 @@ export class Match {
       fight: a === 0 ? mine : new Fight(this.build(this.players[a]), this.trial ? { foe: this.trial, sch: this.sch } : this.build(this.players[b]), this.fightSeed(i + 1))
     }));
   }
-  lossDamage(loser, winnerHealth) {
+  lossDamage(loser) {
     if (this.trial) return 0;
     const cap = lossCap(loser.rank);
     const multiplier = (this.env === 'feud' ? 1.5 : 1) * (this.land === 'blood' ? 1.3 : 1);
-    return Math.min(loser.life, cap, Math.round(cap * (.6 + .4 * winnerHealth) * multiplier));
+    return Math.min(loser.life, cap, Math.round(baseLoss(loser.rank) * multiplier));
   }
   victoryDamage(p) {
     const pair = this.pairs.find(([a, b, ghost]) => a === p.id || (!ghost && b === p.id));
-    if (!pair || pair[2]) return [0, 0];
+    if (!pair || pair[2]) return 0;
     const foe = this.players[pair[0] === p.id ? pair[1] : pair[0]];
-    return [this.lossDamage(foe, 0), this.lossDamage(foe, 1)];
+    return this.lossDamage(foe);
   }
   // Засчитать раунд. mine — завершённый бой игрока.
   settle(mine, duels = this.duels(mine)) {
     const feud = this.env === 'feud', blood = this.land === 'blood', res = []; let rev = false;
-    const apply = (p, won, foe, hp) => {
+    const apply = (p, won, foe) => {
       p.streak = won ? Math.max(1, p.streak + 1) : Math.min(-1, p.streak - 1);
-      const d = won ? 0 : this.lossDamage(p, hp);
+      const d = won ? 0 : this.lossDamage(p);
       p.life -= d;
       const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0;
       if (won) {
@@ -259,18 +260,18 @@ export class Match {
       res.push({ id: p.id, won, foe, d, pity });
     };
     if (this.trial) {
-      this.alive().forEach((p, i) => { const f = duels[i].fight.run(); p.culls = f.f[0].culls; apply(p, f.winner === 0, -1, f.f[1].hp / f.f[1].max); });
+      this.alive().forEach((p, i) => { const f = duels[i].fight.run(); p.culls = f.f[0].culls; apply(p, f.winner === 0, -1); });
     } else this.pairs.forEach(([a, b, ghost], i) => {
       const A = this.players[a], B = this.players[b], f = duels[i].fight.run();
       A.culls = f.f[0].culls;
       if (!ghost) B.culls = f.f[1].culls;
-      const w = f.winner, hp = f.f[w].hp / f.f[w].max;
+      const w = f.winner;
       if (this.bet && this.feature && this.feature[0] === a && this.feature[1] === b) {
         this.bet.won = this.bet.side === w;
         this.bet.pay = this.bet.won ? Math.max(this.bet.sum + 1, Math.round(this.bet.sum * this.bet.k)) : 0;
         if (this.bet.won) { this.me.gold += this.bet.sum; earn(this.me, this.bet.pay - this.bet.sum); }
       }
-      A.lastFoe = b; apply(A, w === 0, b, hp); if (!ghost) { B.lastFoe = a; apply(B, w === 1, a, hp); }
+      A.lastFoe = b; apply(A, w === 0, b); if (!ghost) { B.lastFoe = a; apply(B, w === 1, a); }
     });
     const before = this.players.filter(p => p.place).length, dead = this.players.filter(p => p.life <= 0 && !p.place).sort((a, b) => a.wins - b.wins);
     dead.forEach((p, i) => { p.place = 8 - before - i; });
