@@ -8,7 +8,7 @@
 }
 .overview h2 { text-align:center; margin:0 40px 10px; color:#fff1d1 }
 .overview .sg { display:inline-flex; margin-bottom:12px }
-.stat-scroll { max-height:calc(100dvh - 216px); overflow:auto; scrollbar-width:thin; border:1px solid #9db5d859 }
+.stat-scroll { max-height:calc(100dvh - 216px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; border:1px solid #9db5d859 }
 .overview table { width:100%; font-size:15px; border-spacing:0; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums }
 .overview tr { --row-bg:#213459 }
 .overview tbody tr:nth-child(even) { --row-bg:#2a416d }
@@ -29,12 +29,12 @@
 .stat-strip .ic { width:32px; height:32px }
 .stat-relic { display:flex; border-radius:6px }
 .stat-relic:is(:hover,:focus-visible) { outline:2px solid #ffe296 }
-#relic-tip {
+#item-tip {
   position:fixed; z-index:6; pointer-events:none; width:min(280px,100vw - 16px);
   padding:10px 13px; border:1px solid #92afd5; border-radius:10px; background:#101d35;
   color:#edf4ff; font-size:15px; line-height:1.35; box-shadow:0 5px 20px #0009;
 }
-#relic-tip b { display:block; margin-bottom:4px; color:#ffe296; font-size:17px }
+#item-tip b { display:block; margin-bottom:4px; color:#ffe296; font-size:17px }
 .stat-strip .emblem { margin:0; width:27px; height:27px }
 .overview .inactive { opacity:.55 }
 .overview p { font-size:13px; color:#d9e5f4; margin:10px 0 0 }
@@ -44,7 +44,9 @@
   .clk small { display:none }
 }
 @media(max-width:640px),(max-height:519px) {
-  .box:has(.overview) { padding:8px }
+  .stat-relic { padding:4px }
+  .overview .sg::after { content:'↔ Листайте'; align-self:center; margin-inline:8px; font-size:13px; color:#c5d4e9 }
+  .box:has(.overview) { padding:8px 8px calc(8px + var(--sb)) }
   .overview h2 { font-size:18px; margin-bottom:6px }
   .overview .sg { margin-bottom:6px }
   .overview th,.overview td { padding:4px; font-size:13px }

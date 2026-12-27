@@ -634,33 +634,37 @@ function overviewRelic(p, id) {
   const name = `${relic.name} ${TIERN[tier]}`.trim();
   return `<button class="stat-relic" aria-label="${name}" data-effect="${relicText(relic, tier)}">${ic(id)}</button>`;
 }
-function hideRelicTip() {
-  modal.querySelector('#relic-tip')?.remove();
-  modal.querySelector('[aria-describedby="relic-tip"]')?.removeAttribute('aria-describedby');
+function hideItemTip() {
+  $('#item-tip')?.remove();
+  $('[aria-describedby="item-tip"]')?.removeAttribute('aria-describedby');
 }
-function showRelicTip(button) {
-  hideRelicTip();
+function showItemTip(button) {
+  hideItemTip();
   const tip = document.createElement('aside');
-  tip.id = 'relic-tip';
+  tip.id = 'item-tip';
   tip.setAttribute('role', 'tooltip');
   const name = document.createElement('b');
   name.textContent = button.getAttribute('aria-label');
-  tip.append(name, button.dataset.effect);
-  modal.append(tip);
+  tip.append(name, button.dataset.effect ?? RUNE[g.me.rune].d);
+  (button.closest('#modal') || ui).append(tip);
   button.setAttribute('aria-describedby', tip.id);
   const r = button.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
   tip.style.left = `${Math.max(8, Math.min(r.left + (r.width - w) / 2, innerWidth - w - 8))}px`;
   tip.style.top = `${r.top >= h + 16 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)}px`;
 }
-for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout', 'click']) modal.addEventListener(event, e => {
-  const button = e.target.closest('.stat-relic');
+for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout', 'click']) document.addEventListener(event, e => {
+  const button = e.target.closest('.stat-relic, .rnb');
   if (!button || button.contains(e.relatedTarget) || (event.startsWith('pointer') && e.pointerType === 'touch')) return;
+  if (event === 'click' && button.matches('.rnb')) return hideItemTip();
   if (event === 'pointerout' || event === 'focusout') {
-    if (button.hasAttribute('aria-describedby')) hideRelicTip();
-  } else showRelicTip(button);
+    if (button.hasAttribute('aria-describedby')) hideItemTip();
+  } else showItemTip(button);
 });
-modal.addEventListener('scroll', hideRelicTip, true);
-addEventListener('resize', hideRelicTip);
+modal.addEventListener('scroll', hideItemTip, true);
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('.stat-relic, .rnb')) hideItemTip();
+});
+addEventListener('resize', hideItemTip);
 
 function overview(tab = 'summary') {
   const schools = tab === 'schools';
@@ -849,7 +853,13 @@ addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) retur
 // листание героев пальцем или стрелками, закрытие окна движением вниз
 const step = d => { if (screen !== 'pick' || !modal.hidden) return; const n = roster.length, i = roster.findIndex(f => f.id === sel); A.sel(roster[(i + d + n) % n].id); };
 { let x = 0, y = 0, on = 0; const v = $('#view'); v.addEventListener('pointerdown', e => { x = e.clientX; y = e.clientY; on = 1; }); addEventListener('pointerup', e => { if (on && Math.abs(e.clientX - x) > 45 && Math.abs(e.clientX - x) > 1.5 * Math.abs(e.clientY - y)) step(e.clientX < x ? 1 : -1); on = 0; }); addEventListener('pointercancel', () => { on = 0; });
-  let ty = null; modal.addEventListener('touchstart', e => { const b = e.target.closest('.box'); ty = b && !modal.dataset.lock && b.scrollTop <= 0 && e.target.type !== 'range' ? e.touches[0].clientY : null; }, { passive: true }); modal.addEventListener('touchmove', e => { if (ty === null) return; const b = modal.querySelector('.box'), d = e.touches[0].clientY - ty; if (d < -4 || b.scrollTop > 0) { ty = null; b.style.transform = ''; } else b.style.transform = `translateY(${Math.max(0, d)}px)`; }, { passive: true }); modal.addEventListener('touchend', e => { if (ty === null) return; const b = modal.querySelector('.box'), d = e.changedTouches[0].clientY - ty; ty = null; b.style.transform = ''; if (d > 90) A.close(); }); }
+  let ty = null;
+  modal.addEventListener('touchstart', e => {
+    const b = e.target.closest('.box');
+    ty = b && !modal.dataset.lock && b.scrollTop <= 0 && e.target.type !== 'range' && !e.target.closest('.stat-scroll')
+      ? e.touches[0].clientY : null;
+  }, { passive: true });
+  modal.addEventListener('touchmove', e => { if (ty === null) return; const b = modal.querySelector('.box'), d = e.touches[0].clientY - ty; if (d < -4 || b.scrollTop > 0) { ty = null; b.style.transform = ''; } else b.style.transform = `translateY(${Math.max(0, d)}px)`; }, { passive: true }); modal.addEventListener('touchend', e => { if (ty === null) return; const b = modal.querySelector('.box'), d = e.changedTouches[0].clientY - ty; ty = null; b.style.transform = ''; if (d > 90) A.close(); }); }
 // ---------- запуск
 async function preloadHeroes() {
   const queue = [...FIGHTERS.map(f => f.id), 'wolf', 'goblin', 'golem', 'rakhan'];
