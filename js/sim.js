@@ -110,6 +110,8 @@ export function makeFighter(build, side) {
   for (const k of m.techs) for (const [ev, fn] of Object.entries(k.t.on || {})) {
     (m.hooks[ev] ??= []).push({ fn, k, active: false });
   }
+  // Сначала предотвращение гибели, затем возрождения, в конце временные формы.
+  m.hooks.lethal?.sort((a, b) => (b.k.t.savePriority ?? 0) - (a.k.t.savePriority ?? 0));
   return m;
 }
 
@@ -135,12 +137,13 @@ export class Fight {
   call(ev, m, f, c) {
     const hooks = m.hooks[ev];
     if (!hooks || this.over || this.depth >= 16) return false;
-    if (m.silT > 0 && !['start', 'ready', 'lethal', 'tick'].includes(ev)) return false;
+    if (m.silT > 0 && !['start', 'ready', 'lethal', 'lowHealth', 'tick'].includes(ev)) return false;
     for (const hook of hooks) {
       // Ответное заклинание не может вызвать само себя в той же цепочке.
       if (hook.active || this.over) continue;
       const { k, fn } = hook;
-      if (m.onlyAttackUntil > this.time && k.t.id !== 'art20' && ev !== 'lethal') continue;
+      if (m.onlyAttackUntil > this.time && k.t.id !== 'art20' && ev !== 'lethal' &&
+          !(ev === 'tick' && k.t.id === 'art183' && k.mem.used)) continue;
       hook.active = true;
       this.depth++;
       const values = ev === 'wardTick' && m.wardPower !== 1 ? k.v.map(n => n * m.wardPower) : k.v;
@@ -246,7 +249,7 @@ export class Fight {
   stone(m, f, t) { f.stoneT = this.stun(m, f, t, 'stone') || 0; }
   silence(m, f, t) { if (f.spinT > 0 || f.silenceImmuneUntil > this.time) return; f.silT = t; this.emit('silence', { who: f.side, d: t }); }
   cleanseControl(m) { m.slowT = m.chillS = m.silT = m.frozenT = m.stoneT = m.stunT = 0; }
-  cleanse(m) { this.cleanseControl(m); m.bleed = m.burnS = m.poisonS = m.injury = 0; m.frost = m.permFrost; }
+  cleanse(m) { this.cleanseControl(m); m.blind = m.bleed = m.burnS = m.poisonS = m.injury = 0; m.frost = m.permFrost; }
   // порывы: тратят очки воли, которые копятся по ходу боя
   order(i, k) {
     const m = this.f[i], c = ORDERS[k].cost; if (this.over || m.dead || m.downT > 0 || m.will < c || (k === 'guard' && (m.stunT > 0 || m.guardT > 0))) return false; m.will -= c;
@@ -326,6 +329,7 @@ export class Fight {
     if (type === 'phys') { const a = f.armor * (1 - m.pen / 100); n *= 60 / (60 + Math.max(0, a)); }
     else if (type === 'magic') n *= 60 / (60 + Math.max(0, f.armor) * .4) * (1 - f.magRes / 100);
     else if (type === 'dot' && src !== 'heat') n *= (1 - f.dotRes / 100) * (src === 'burn' ? 1 - f.magRes / 100 : 1);
+    if (f.sun) n *= .82;
     const prevented = evaded ? n * Math.min(1, Math.max(0, f.evadePower / 100)) : 0;
     n -= prevented;
     if (evaded) {
@@ -334,15 +338,16 @@ export class Fight {
       if (this.over) return 0;
     }
     if (o.strike) Object.assign(o, { evaded, crit, block: c.block });
+    const potent = this.time + 1e-8 < f.potentUntil;
     if (type !== 'chaos' && type !== 'pure' && src !== 'heat' && n > 0) {
       n = Math.max(0, n + f.injury + f.permInjury - f.barrier - f.permBarrier);
       if (f.injury && !(m.keepInjury && this.roll(m.keepInjury))) f.injury = f.injury < .5 ? 0 : f.injury * .7;
-      if (f.barrier && this.time >= f.potentUntil) {
+      if (f.barrier && !potent) {
         const amount = f.barrier < .5 ? f.barrier : f.barrier * .3;
         f.barrier -= amount;
         this.call('barrierLost', f, m, { amount });
       }
-    }
+    } else if (potent) n = Math.max(0, n - f.barrier - f.permBarrier);
     if (this.over || n <= 0) return 0;
     if (f.cloak > this.time) n *= .5; if (f.guardT > 0 && (type === 'phys' || type === 'magic')) n *= .45;
     let left = n; if (f.wardS > 0 && type !== 'pure' && src !== 'heat') { const w = Math.min(f.wardS, left * f.k.abs / 100); f.wardS -= w; left -= w; }
@@ -373,6 +378,7 @@ export class Fight {
     credit(m.dealt, src, n, stacks);
     if (type !== 'dot' || o.show) this.emit('dmg', { who: m.side, on: f.side, n, type, crit, src, block: c.block });
     if (f.hp <= 0) this.die(f, m);
+    if (left > 0 && f.hooks.lowHealth) this.call('lowHealth', f, m);
     if (triggersDamage && !this.over) {
       c.dmg = n;
       if (crit) this.call('crit', m, f, c);
@@ -382,6 +388,12 @@ export class Fight {
     return n;
   }
   die(f, m) {
+    if (f.sun) {
+      f.max = f.sun.max;
+      f.sun.until = 0;
+      f.sun = null;
+      f.noAttackUntil = f.noUltUntil = 0;
+    }
     if (this.call('lethal', f, m)) return;
     f.hp = 0; f.dead = true; f.swing = null; this.over = true; this.winner = m.side; this.emit('death', { who: f.side });
   }
@@ -423,6 +435,7 @@ export class Fight {
       else {
         m.hp += r.balance;
         if (m.hp <= 0) this.die(m, f);
+        if (r.balance < 0) this.call('lowHealth', m, f);
       }
       if (this.over) return;
     }

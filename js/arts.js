@@ -78,6 +78,7 @@ export const ARTS = [
   { id: 'art19', school: 'attack', r: 3, name: 'Второй клинок', v: [], d: 'После попадания с шансом 35% наносите ещё один удар.',
     on: { hit(S, m, f, v, t, c) { if (!c.echo && S.roll(35)) S.strike(m, f, 1, 'art19', true); } } },
   { id: 'art20', school: 'attack', r: 3, name: 'Клятва за гранью', v: [], d: '+25% атаки. После смерти дух с 50% здоровья ещё 2,2 с сражается только обычными ударами.',
+    savePriority: -2,
     stat(m) { m.atkPct += 25; },
     on: {
       lethal(S, m, f, v, t) {

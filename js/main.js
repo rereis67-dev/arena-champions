@@ -430,6 +430,9 @@ function STAT(f) {
   const injury = f.injury + f.permInjury, barrier = f.barrier + f.permBarrier;
   return [
     S(f.respite?.until, '#82efad', 'Час взаймы'),
+    S(f.potentUntil > fight.time + 1e-8, '#8fc4ff', 'Несокрушимый рубеж'),
+    S(f.sun, '#ffcb69', 'Второй рассвет'),
+    S(f.onlyAttackUntil > fight.time + 1e-8, '#ffae93', 'Клятва за гранью'),
     S(f.guardT > 0, '#8fc4ff', 'щит'), S(f.furyT > 0, '#ff8a5c', 'ярость'),
     S(f.frozenT > 0, '#8fe0ff', 'заморожен'), S(f.stoneT > 0, '#c9c9bd', 'камень'),
     S(f.silT > 0, '#ff9a5a', 'немота'), S(f.stunT > 0 && !(f.frozenT > 0) && !(f.stoneT > 0), '#ffe066', 'оглушён'),

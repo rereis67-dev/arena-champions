@@ -51,7 +51,7 @@ export const RITUALS = [
     on: { dealt: onDamage(30, 'poison', 'art140') } },
   { id: 'art141', school: 'poison', r: 3, name: 'Чумной колокол', v: [],
     d: 'Когда здоровье впервые падает ниже 40%, накладываете 400 яда. Яд сразу наносит урон.',
-    on: { damaged: below(.4, (S, m, f) => {
+    on: { lowHealth: below(.4, (S, m, f) => {
       S.apply(m, f, 'poison', 400, 'art141');
       S.poisonTick(m, f);
     }) } },
@@ -94,7 +94,7 @@ export const RITUALS = [
   { id: 'art165', school: 'frost', r: 3, name: 'Колыбель метели', v: [],
     d: 'Когда здоровье впервые падает ниже 25%, на 3 с снижаете входящий физический урон на 70%, а таяние инея — на 30%. Каждые 0,5 с лечитесь на 120 + 40% инея на враге и накладываете 48 инея.',
     on: {
-      damaged: below(.25, (S, m, f, v, t) => {
+      lowHealth: below(.25, (S, m, f, v, t) => {
         t.until = S.time + 3; t.next = S.time + .5;
         f.frostSlowUntil = t.until;
       }),
@@ -118,6 +118,7 @@ export const RITUALS = [
     d: 'Получив больше 80 урона за раз, получаете {0} заслона.',
     on: { damaged: (S, m, f, v, t, c) => { if (c.dmg > 80) S.apply(m, f, 'barrier', v[0], 'art182'); } } },
   { id: 'art183', school: 'shield', r: 3, name: 'Несокрушимый рубеж', v: [],
+    savePriority: 2,
     d: 'Раз за бой переживаете смертельный удар с 1 ед. здоровья и получаете 1200 заслона. На 1,8 с заслон поглощает любой урон и слабеет лишь раз в 0,6 с.',
     on: {
       lethal: (S, m, f, v, t) => {
@@ -125,9 +126,6 @@ export const RITUALS = [
         t.used = true; m.hp = 1; m.potentUntil = S.time + 1.8; t.next = S.time + .6;
         S.apply(m, f, 'barrier', 1200, 'art183');
         return true;
-      },
-      taking: (S, m, f, v, t, c) => {
-        if (S.time < m.potentUntil && (c.type === 'pure' || c.type === 'chaos')) c.n = Math.max(0, c.n - m.barrier - m.permBarrier);
       },
       tick: (S, m, f, v, t) => {
         if (!t.used || t.next > m.potentUntil + 1e-8 || S.time + 1e-8 < t.next) return;
@@ -184,7 +182,7 @@ export const RITUALS = [
   // Стражи
   { id: 'art221', school: 'ward', r: 2, name: 'Резервный дозор', v: [[300, 600, 1200]],
     d: 'Когда здоровье впервые падает ниже 50%, призываете стража с {0} здоровья.',
-    on: { damaged: below(.5, (S, m, f, v) => S.summon(m, v[0] * (1 + .08 * m.bonus('ward')) * m.wardPower)) } },
+    on: { lowHealth: below(.5, (S, m, f, v) => S.summon(m, v[0] * (1 + .08 * m.bonus('ward')) * m.wardPower)) } },
   { id: 'art222', school: 'ward', r: 2, name: 'Стрелы дозора', v: [[60, 100, 180]],
     d: 'При срабатывании каждый страж дополнительно наносит {0} физического урона.',
     on: { wardTick: (S, m, f, v) => { S.hurt(m, f, v[0], 'phys', 'art222'); } } },
@@ -195,6 +193,7 @@ export const RITUALS = [
       m.max += bonus; m.max0 += bonus; m.hp += bonus;
     } } },
   { id: 'art224', school: 'ward', r: 3, name: 'Последняя присяга', v: [],
+    savePriority: 1,
     d: 'Вместо первой гибели забираете оставшееся здоровье самого крепкого стража. При гибели страж наносит магический урон: 500 + 85% его максимального здоровья.',
     on: {
       lethal: (S, m, f, v, t) => {
@@ -203,6 +202,7 @@ export const RITUALS = [
         if (ward.hp <= 0) return;
         t.used = true; m.hp = Math.min(m.max, ward.hp);
         m.wards.splice(m.wards.indexOf(ward), 1);
+        S.call('wardDeath', m, f, ward);
         return true;
       },
       wardDeath: (S, m, f, v, t, ward) => { S.hurt(m, f, 500 + ward.max * .85, 'magic', 'art224'); },
@@ -257,23 +257,26 @@ export const RITUALS = [
     d: 'Каждые 1,8 с наносите 180 магического урона и ещё 1 за каждую единицу вашего пыла.',
     on: { tick: every(1.8, (S, m, f) => S.hurt(m, f, 180 + m.fury, 'magic', 'art245')) } },
   { id: 'art246', school: 'fury', r: 3, name: 'Второй рассвет', v: [],
+    savePriority: -1,
     d: 'При первой гибели на 3 с становитесь солнцем с 2400 здоровья и защитой от 18% урона. Вместо атак и коронных приёмов каждую секунду наносите 60% пыла магическим уроном. Выжив, сохраняете здоровье и получаете 500 пыла.',
     on: {
       lethal: (S, m, f, v, t) => {
         if (t.used) return;
         t.used = true; t.until = S.time + 3; t.next = S.time + 1; t.max = m.max;
+        m.sun = t;
         m.hp = m.max = 2400;
+        m.spinT = 0;
         m.noAttackUntil = Math.max(m.noAttackUntil, t.until);
         m.noUltUntil = Math.max(m.noUltUntil, t.until);
         S.interrupt(m);
         return true;
       },
-      taking: (S, m, f, v, t, c) => { if (S.time < t.until) c.n *= .82; },
       tick: (S, m, f, v, t) => {
         if (!t.until || S.time + 1e-8 < t.next) return;
         t.next += 1;
         S.hurt(m, f, m.fury * .6, 'magic', 'art246');
-        if (S.time + 1e-8 >= t.until && !m.dead) {
+        if (t.until && S.time + 1e-8 >= t.until && !m.dead) {
+          m.sun = null;
           t.until = 0; m.max = Math.max(t.max, m.hp);
           S.apply(m, f, 'fury', 500, 'art246');
         }
