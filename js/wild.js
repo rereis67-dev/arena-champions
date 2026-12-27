@@ -4,7 +4,7 @@ export const WILD = [
     on: { hit: (S, m, f, v, t) => { if (!t.used) { t.used = true; S.burn(m, f, v[0], 'firebrand'); } } } },
   { id: 'hotsteel', school: 'brazier', i: 0, r: 1, name: 'Раскалённая сталь', v: [[17, 11]], d: 'Удары по горящему врагу сильнее на {0}%.',
     on: { attack: (S, m, f, v, t, c) => { if (f.burnS > 0) c.mul += v[0] / 100; } } },
-  { id: 'ashcoat', school: 'brazier', i: 2, r: 1, name: 'Панцирь из пепла', v: [[22, 13]], d: 'Получаете щит на {0}% периодического урона от ожога.',
+  { id: 'ashcoat', school: 'brazier', i: 2, r: 1, name: 'Панцирь из пепла', v: [[14, 8]], d: 'Получаете щит на {0}% периодического урона от ожога.',
     on: { burnTick: (S, m, f, v, t, c) => { if (c.dmg) S.shield(m, c.dmg * v[0] / 100); } } },
   { id: 'slag', school: 'brazier', i: 38, r: 2, name: 'Лавовая западня', v: [[7, 4], [25, 10]], d: 'Коронный приём накладывает {0} ожога и замедляет на {1}% на 3 с.',
     on: { ult: (S, m, f, v) => { S.burn(m, f, v[0], 'slag'); S.slow(m, f, v[1], 3); } } },
@@ -12,11 +12,11 @@ export const WILD = [
     on: { every: (S, m, f, v) => { S.fx('pyre', m, f); S.burn(m, f, v[0] + f.burnS * v[1] / 100, 'blacksun'); } } },
 
   // Змея
-  { id: 'adder', school: 'snake', i: 10, r: 1, name: 'Клык гадюки', v: [[3, 2]], d: 'Крит накладывает {0} яда.',
+  { id: 'adder', school: 'snake', secondary: 'shadow', i: 10, r: 1, name: 'Клык гадюки', v: [[3, 2]], d: 'Крит накладывает {0} яда.',
     on: { crit: (S, m, f, v) => S.poison(m, f, v[0], 'adder') } },
-  { id: 'sepsis', school: 'snake', i: 8, r: 1, name: 'Гнилая рана', v: [[1.5, 1]], d: 'Удар по истекающему кровью врагу накладывает {0} яда.',
+  { id: 'sepsis', school: 'snake', secondary: 'butcher', i: 8, r: 1, name: 'Гнилая рана', v: [[1.5, 1]], d: 'Удар по истекающему кровью врагу накладывает {0} яда.',
     on: { attack: (S, m, f, v) => { if (f.bleed > 0) S.poison(m, f, v[0], 'sepsis'); } } },
-  { id: 'vial', school: 'snake', i: 37, r: 1, name: 'Треснувшая склянка', v: [[3, 2]], every: 4, d: 'Каждые 4 с накладывает {0} яда.',
+  { id: 'vial', school: 'snake', i: 37, r: 1, name: 'Треснувшая склянка', v: [[2, 1.5]], every: 4, d: 'Каждые 4 с накладывает {0} яда.',
     on: { every: (S, m, f, v) => S.poison(m, f, v[0], 'vial') } },
   { id: 'coils', school: 'snake', i: 9, r: 2, name: 'Кольца удава', v: [[5, 3]], d: 'Коронный приём накладывает {0} яда, вдвое больше при замедлении или оглушении врага.',
     on: { ult: (S, m, f, v) => S.poison(m, f, v[0] * (f.slowT > 0 || f.stunT > 0 ? 2 : 1), 'coils') } },
@@ -28,7 +28,7 @@ export const WILD = [
     } } },
 
   // Гроза
-  { id: 'backflash', school: 'storm', i: 16, r: 1, name: 'Обратный разряд', v: [[38, 25]], d: 'Каждый третий полученный удар вызывает ответную молнию на {0} урона.',
+  { id: 'backflash', school: 'storm', i: 16, r: 1, name: 'Обратный разряд', v: [[48, 32]], d: 'Каждый третий полученный удар вызывает ответную молнию на {0} урона.',
     on: { struck: (S, m, f, v, t) => { t.n = (t.n || 0) + 1; if (t.n % 3 === 0) S.bolt(m, f, v[0], 'backflash'); } } },
   { id: 'tailwind', school: 'storm', i: 7, r: 1, name: 'Попутный ветер', v: [[24, 15]], d: 'При 50 энергии и выше: +{0}% скорости атаки.',
     haste: (m, f, v) => (m.energy >= 50 ? v[0] : 0) },
@@ -40,7 +40,7 @@ export const WILD = [
     on: { hit: (S, m, f, v, t) => { t.n = (t.n || 0) + 1; if (t.n % 3 === 0) S.bolt(m, f, m.atk * v[0] / 100 * (f.slowT > 0 ? 2 : 1), 'tempest'); } } },
 
   // Стая
-  { id: 'lick', school: 'pack', i: 41, r: 1, name: 'Зализать раны', v: [[8, 5]], every: 5, d: 'Каждые 5 с восстанавливает {0}% недостающего здоровья.',
+  { id: 'lick', school: 'pack', secondary: 'healing', i: 41, r: 1, name: 'Зализать раны', v: [[8, 5]], every: 5, d: 'Каждые 5 с восстанавливает {0}% недостающего здоровья.',
     on: { every: (S, m, f, v) => S.heal(m, (m.max - m.hp) * v[0] / 100, 'lick') } },
   { id: 'pursuit', school: 'pack', i: 21, r: 1, name: 'Погоня', v: [[24, 15]], d: 'Пока у врага меньше половины здоровья: +{0}% скорости атаки.',
     haste: (m, f, v) => (f.hp < f.max / 2 ? v[0] : 0) },

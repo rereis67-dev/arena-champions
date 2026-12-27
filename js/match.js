@@ -2,7 +2,7 @@
 import { TECHS, TECH, FIGHTERS, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, MAX_TECH_LEVEL, SCHOOLS, TIER, spellUnlocked } from './data.js';
 import { EVENTS, MODES, mastery } from './meta.js';
 import { RUNES, RUNE, LANDS } from './runes.js';
-import { rng, Fight, odds, schoolCounts, pointsFromLevels } from './sim.js';
+import { rng, Fight, odds, schoolCounts, pointsFromLevels, addSchoolPoints } from './sim.js';
 
 export const XP = [0, 4, 8, 14, 22, 32];       // опыт до следующего ранга
 export const SHOP = 5, REROLL = 1, XP_COST = 4, MAX_RANK = 6, LIFE = 100;
@@ -16,17 +16,31 @@ export class Match {
     Object.assign(this, data);
     if (this.pairs) this.pairs = this.pairs.map(playerFirst);
     for (const p of this.players || []) {
-      p.schoolPoints ??= pointsFromLevels(p.techs);
+      if (!p.schoolPoints) p.schoolPoints = pointsFromLevels(p.techs);
+      else if (!this.splitSchools) {
+        // Старые сохранения не различают золотые покупки и два отдельных уровня.
+        const points = p.schoolPoints;
+        for (const [id, level] of Object.entries(p.techs)) {
+          const t = TECH[id];
+          if (t.school === 'evasion') {
+            const moved = Math.min(points.shadow || 0, level * RARITY[t.r].points);
+            points.shadow = (points.shadow || 0) - moved;
+            points.evasion = (points.evasion || 0) + moved;
+          }
+          if (t.secondary) points[t.secondary] = (points[t.secondary] || 0) + level;
+        }
+      }
       // В старой лавке могут остаться карты закрытой редкости, даже под замком.
       let pool;
       p.shop?.forEach((id, i) => {
-        if (!id || spellUnlocked(p, TECH[id])) return;
+        if (!id || (TECH[id].schools.some(s => this.sch.includes(s)) && spellUnlocked(p, TECH[id]))) return;
         pool ??= this.spellPool(p);
         p.shop[i] = pool.length ? pool[this.int(pool.length)].id : null;
         if (p.lux === i) p.lux = -1;
       });
       if (p.rune === 'rare' && !this.spellPool(p, { min: 2 }).length) p.rune = null;
     }
+    this.splitSchools = true;
   }
   static create(fighter, seed = (Math.random() * 2 ** 31) | 0, o = {}) {
     const mode = o.mode || 'full', q = mode !== 'full', life = MODES[mode].life, lg = o.lg ?? 2, ml = mastery(o.xp || 0).l;
@@ -34,7 +48,7 @@ export class Match {
     const names = g.shuffle(NAMES), pool = g.shuffle(FIGHTERS.map(f => f.id).filter(i => i !== fighter));
     g.players = Array.from({ length: 8 }, (_, i) => ({ id: i, name: i ? names[i] : 'Вы', fighter: i ? pool[i - 1] : fighter, life, gold: (q ? 16 : 5) + (i === 0 && ml >= 2 ? 2 : 0), xp: 0, rank: q ? 3 : 1, lux: -1, ml: i ? 0 : ml, free: i === 0 && ml >= 4 ? 1 : 0, streak: 0,
       techs: {}, schoolPoints: {}, relics: [], tal: [null, null, null], aw: 0, shop: [], locked: false, lastFoe: -1, place: 0, skill: i ? Math.min(.98, .3 + lg * .09 + g.rand() * .4) : 1, wins: 0, rt: {}, buff: {}, rune: null, rc: 0, disc: 0, ran: 0 }));
-    // в матче участвуют шесть школ из восьми; любимая школа героя всегда среди них
+    // В лавке шесть школ; любимая школа героя всегда среди них.
     const love = FIGHTER[fighter].love[0]; g.sch = [love, ...g.shuffle(Object.keys(SCHOOLS).filter(s => s !== love)).slice(0, 5)];
     for (const p of g.players) { g.roll(p); if (q) { const r = g.shuffle(RELICS.map(x => x.id)).slice(0, 3); if (p.id) p.relics.push(r[0]); else g.relicOffer = r; } }
     g.landOffer = g.shuffle(LANDS.map(x => x.id)).slice(0, 3); g.plan();
@@ -59,13 +73,16 @@ export class Match {
   build(p) { return { fighter: p.fighter, techs: p.techs, schoolPoints: p.schoolPoints, relics: p.relics, rt: p.rt, buff: p.buff, talents: p.tal, awake: p.aw, round: this.round, env: this.env, land: this.land, ai: p.id ? .12 + .12 * (this.lg ?? 2) : .4, will: p.ml >= 6 ? 1 : 0, aura: p.ml >= 3 }; }
 
   // --- руны: на каждом третьем обновлении лавки, с 10-го раунда — на каждом втором
-  main(p) { const n = schoolCounts(p.techs); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
+  main(p) {
+    const n = schoolCounts(p.techs);
+    return Object.keys(n).filter(s => this.sch.includes(s)).sort((a, b) => n[b] - n[a])[0];
+  }
   canRune(p) { const r = RUNE[p.rune]; return !!r && !p.ran && p.gold >= r.cost && (!r.can || r.can(this, p)); }
   buyRune(p) { if (!this.canRune(p)) return null; const r = RUNE[p.rune]; p.rune = null; p.ran = 1; p.gold -= r.cost; r.use(this, p); return r; }
   cost(p, id) { return Math.max(1, RARITY[TECH[id].r].cost - (p.disc || 0)); }
 
   spellPool(p, { school, min = 1, cube = false } = {}) {
-    return TECHS.filter(t => this.sch.includes(t.school) && (!school || t.school === school)
+    return TECHS.filter(t => t.schools.some(s => this.sch.includes(s)) && (!school || t.schools.includes(school))
       && t.r >= min && spellUnlocked(p, t) && (p.techs[t.id] || 0) < MAX_TECH_LEVEL
       && (!cube || !p.shop.includes(t.id)));
   }
@@ -96,9 +113,8 @@ export class Match {
     return '';
   }
   learn(p, id, levels = 1) {
-    const { school, r } = TECH[id];
     p.techs[id] = Math.min(MAX_TECH_LEVEL, (p.techs[id] || 0) + levels);
-    p.schoolPoints[school] = (p.schoolPoints[school] || 0) + RARITY[r].points;
+    addSchoolPoints(p.schoolPoints, TECH[id]);
   }
   buy(p, i) { if (this.canBuy(p, i)) return false; const id = p.shop[i]; p.gold -= this.cost(p, id); this.learn(p, id, p.lux === i ? 2 : 1); if (p.lux === i) p.lux = -1; p.shop[i] = null; return true; }
   sellPrice(p, id) { return Math.max(1, RARITY[TECH[id].r].cost * p.techs[id] - 1); }
@@ -185,7 +201,8 @@ export class Match {
   bots() { for (const p of this.alive()) if (p.id) this.bot(p); }
   score(p, id) {
     const t = TECH[id], n = schoolCounts(p.techs), own = p.techs[id] || 0, love = FIGHTER[p.fighter].love;
-    return (p.lux >= 0 && p.shop[p.lux] === id ? 2.5 : 0) + t.r * 1.1 + own * 1.7 + (n[t.school] || 0) * 1.5 + (love[0] === t.school ? 2.2 : love[1] === t.school ? 1.6 : love[2] === t.school ? .9 : 0) + (1 - p.skill) * this.rand() * 5;
+    const synergy = Math.max(...t.schools.map(s => (n[s] || 0) * 1.5 + (love[0] === s ? 2.2 : love[1] === s ? 1.6 : love[2] === s ? .9 : 0)));
+    return (p.lux >= 0 && p.shop[p.lux] === id ? 2.5 : 0) + t.r * 1.1 + own * 1.7 + synergy + (1 - p.skill) * this.rand() * 5;
   }
   bot(p) {
     if (this.canWake(p) && p.gold >= AWAKE_COST) this.wake(p);

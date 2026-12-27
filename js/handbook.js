@@ -52,7 +52,7 @@ export function handbook({ open, ic, pt, g }) {
   const search = find('input'), school = find('[name=school]'), rarity = find('[name=rarity]');
   const level = find('[name=level]'), tier = find('[name=tier]'), list = find('.hb-list');
   const fits = id => !school.value || (school.value === 'pool' ? !absent(id) : school.value === id);
-  const schoolName = id => emblem(id) + SCHOOLS[id].name + (absent(id) ? ' · вне матча' : '');
+  const schoolName = id => emblem(id) + SCHOOLS[id].name;
 
   function render() {
     const words = normalize(search.value).split(/\s+/);
@@ -63,9 +63,11 @@ export function handbook({ open, ic, pt, g }) {
     }
     if (chapter === 'techs') {
       for (const t of TECHS) {
-        if (!fits(t.school) || (rarity.value && +rarity.value !== t.r)) continue;
+        if (!t.schools.some(fits) || (rarity.value && +rarity.value !== t.r)) continue;
         const r = RARITY[t.r], own = p?.techs[t.id], lv = +level.value;
-        add(ic(t.id, lv, '', r.color), t.name, `${schoolName(t.school)} · ${r.name} · ${r.cost} зол. · +${r.points} очк.${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}`,
+        const names = t.schools.map(schoolName).join(' / ');
+        const gain = `+${r.points} очк.${t.schools.length > 1 ? ' каждой школе' : ''}`;
+        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ${r.cost} зол. · ${gain}${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}${t.schools.every(absent) ? ' · вне матча' : ''}`,
           techText(t, lv), own ? `Изучено · ур. ${own}` : '', SCHOOLS[t.school].color);
       }
     } else if (chapter === 'schools') {
@@ -74,12 +76,12 @@ export function handbook({ open, ic, pt, g }) {
         const bonuses = s.at.map((at, i) => `<div class="hb-bonus"><b>${at}</b>
           <span>Ур. ${i + 1}: ${s.text.replace('{0}', s.bonus[i])}${active === i + 1 ? ' <strong>· активно</strong>' : ''}</span></div>`).join('');
         add(emblem(id), s.name,
-          absent(id) ? 'Вне матча' : p ? `${schoolProgress(s, points)} · ур. ${active}` : 'Очки школы и бонусы', bonuses, '', s.color);
+          p ? `${schoolProgress(s, points)} · ур. ${active}${absent(id) ? ' · вне шестёрки' : ''}` : 'Очки школы и бонусы', bonuses, '', s.color);
       }
     } else if (chapter === 'heroes') {
       for (const f of FIGHTERS) {
         const id = f.love[0];
-        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>Любимая школа: ${schoolName(id)}</b><br>${f.affinity || f.title}`,
+        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>Любимая школа: ${schoolName(id)}${absent(id) ? ' · вне шестёрки' : ''}</b><br>${f.affinity || f.title}`,
           p?.fighter === f.id ? 'Ваш герой' : '', SCHOOLS[id].color);
       }
     } else if (chapter === 'relics') {
@@ -103,7 +105,7 @@ export function handbook({ open, ic, pt, g }) {
     find('[role=status]').textContent = `${chapters[chapter]} · ${results.length}`;
     list.innerHTML = results.join('') || '<p>Ничего не найдено. Измените запрос или сбросьте фильтры.</p>';
     find('.hb-rule')?.remove();
-    if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">${SCHOOL_RULE}</p>`);
+    if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">Для матча выбираются шесть школ из десяти. Двойной приём доступен, если выбрана хотя бы одна из его школ. ${SCHOOL_RULE}</p>`);
     panel.parentElement.scrollTop = 0;
   }
 

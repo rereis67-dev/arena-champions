@@ -6,14 +6,20 @@ export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-export function schoolCounts(techs) { const n = {}; for (const id in techs) n[TECH[id].school] = (n[TECH[id].school] || 0) + 1; return n; }
+export function schoolCounts(techs) {
+  const n = {};
+  for (const id in techs) for (const s of TECH[id].schools) n[s] = (n[s] || 0) + 1;
+  return n;
+}
+export function addSchoolPoints(points, t, purchases = 1) {
+  for (const s of t.schools) points[s] = (points[s] || 0) + purchases * RARITY[t.r].points;
+}
 export function schoolTier(school, points) { return SCHOOLS[school].at.filter(at => points >= at).length; }
 // В старых сохранениях известны только уровни оставшихся приёмов.
 export function pointsFromLevels(techs) {
   const points = {};
   for (const [id, level] of Object.entries(techs)) {
-    const t = TECH[id];
-    points[t.school] = (points[t.school] || 0) + level * RARITY[t.r].points;
+    addSchoolPoints(points, TECH[id], level);
   }
   return points;
 }
@@ -86,7 +92,7 @@ export function makeFighter(build, side) {
   if (build.env === 'mana') m.energy += 50;
   if (build.env === 'moon') { m.leech += 15; m.leechSources.moon = 15; }
   if (build.land === 'giants') m.hpPct += 30; if (build.land === 'spring') m.energyPct += 25;
-  m.dodge = Math.min(60, m.dodge + bonus('shadow') + (build.env === 'mist' ? 14 : 0)); m.crit += bonus('shadow');
+  m.dodge = Math.min(60, m.dodge + bonus('evasion') + (build.env === 'mist' ? 14 : 0)); m.crit += bonus('shadow');
   m.block = Math.min(60, m.block);
   m.atkPct += bonus('pack'); m.hpPct += bonus('pack');
   m.weaken = bonus('chain');
@@ -128,7 +134,8 @@ export class Fight {
   }
   stone(m, f, t) { f.stoneT = this.stun(m, f, t, 'stone') || 0; }
   silence(m, f, t) { if (f.spinT > 0) return; f.silT = t; this.emit('silence', { who: f.side, d: t }); }
-  cleanse(m) { m.bleed = m.burnS = m.poisonS = m.slowT = m.chillS = m.silT = m.frozenT = m.stoneT = 0; m.stunT = 0; }
+  cleanseControl(m) { m.slowT = m.chillS = m.silT = m.frozenT = m.stoneT = m.stunT = 0; }
+  cleanse(m) { this.cleanseControl(m); m.bleed = m.burnS = m.poisonS = 0; }
   // порывы: тратят очки воли, которые копятся по ходу боя
   order(i, k) {
     const m = this.f[i], c = ORDERS[k].cost; if (this.over || m.dead || m.downT > 0 || m.will < c || (k === 'guard' && (m.stunT > 0 || m.guardT > 0))) return false; m.will -= c;
@@ -153,7 +160,7 @@ export class Fight {
   interrupt(f) { if (f.swing) { f.swing = null; f.cd = Math.max(f.cd, .25); this.emit('interrupt', { who: f.side }); } }
   shield(m, n) { m.shieldS = Math.min(m.max, m.shieldS + n); this.emit('shield', { who: m.side }); }
   heal(m, n, src) {
-    if (m.dead) return; n *= Math.max(.4, 1 - m.poisonS * .012); if (this.time > this.heat) n *= .4;
+    if (m.dead) return; n *= this.schoolMul(m, 'healing') * Math.max(.4, 1 - m.poisonS * .012); if (this.time > this.heat) n *= .4;
     const h = Math.min(n, m.max - m.hp);
     if (h <= 0) return;
     m.hp += h; m.healed += h;
@@ -233,8 +240,8 @@ export class Fight {
   }
   dots(m, f) { // эффекты НА m, источник f; дважды в секунду
     if (m.bleed > 0) { this.hurt(f, m, m.bleed * 1.9 * f.power * this.schoolMul(f, 'butcher'), 'dot', 'bleed'); if ((m.bleedT -= .5) <= 0) m.bleed = Math.floor(m.bleed / 2); }
-    if (m.burnS > 0 && !m.dead) { const d = this.hurt(f, m, m.burnS * 1.4 * f.power * this.schoolMul(f, 'brazier'), 'dot', 'burn'); this.call('burnTick', f, m, { dmg: d }); m.burnS = m.burnS < .6 ? 0 : m.burnS * .9; }
-    if (m.poisonS > 0 && !m.dead) { const d = this.hurt(f, m, m.poisonS * 1.42 * f.power * this.schoolMul(f, 'snake'), 'dot', 'poison'); this.call('poisonTick', f, m, { dmg: d }); }
+    if (m.burnS > 0 && !m.dead) { const d = this.hurt(f, m, m.burnS * 1.05 * f.power * this.schoolMul(f, 'brazier'), 'dot', 'burn'); this.call('burnTick', f, m, { dmg: d }); m.burnS = m.burnS < .6 ? 0 : m.burnS * .9; }
+    if (m.poisonS > 0 && !m.dead) { const d = this.hurt(f, m, m.poisonS * 1.05 * f.power * this.schoolMul(f, 'snake'), 'dot', 'poison'); this.call('poisonTick', f, m, { dmg: d }); }
     if (!m.dead) { const r = (m.regen + m.max * m.regenPct / 100) / 2; if (r) this.heal(m, r, 'regen'); }
   }
   act(m, f) {

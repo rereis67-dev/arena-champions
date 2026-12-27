@@ -2,9 +2,9 @@ export const DISCIPLINE = [
   // Мясники
   { id: 'firstcut', school: 'butcher', r: 1, i: 35, name: 'Пробный надрез', v: [[4, 2]], d: 'Первое попадание накладывает {0} кровотечения.',
     on: { hit: (S, m, f, v, t) => { if (!t.used) { t.used = true; S.bleed(m, f, v[0], 'firstcut'); } } } },
-  { id: 'barb', school: 'butcher', r: 1, i: 12, name: 'Зазубрина', v: [[2, 1]], d: 'Крит накладывает {0} кровотечения.',
+  { id: 'barb', school: 'butcher', secondary: 'shadow', r: 1, i: 12, name: 'Зазубрина', v: [[2, 1]], d: 'Крит накладывает {0} кровотечения.',
     on: { crit: (S, m, f, v) => S.bleed(m, f, v[0], 'barb') } },
-  { id: 'bloodsip', school: 'butcher', r: 1, i: 15, name: 'Глоток крови', v: [[.8, .5]], d: 'Удар по истекающему кровью врагу лечит на {0}% макс. здоровья.',
+  { id: 'bloodsip', school: 'butcher', secondary: 'healing', r: 1, i: 15, name: 'Глоток крови', v: [[.8, .5]], d: 'Удар по истекающему кровью врагу лечит на {0}% макс. здоровья.',
     on: { attack: (S, m, f, v) => { if (f.bleed > 0) S.heal(m, m.max * v[0] / 100, 'bloodsip'); } } },
   { id: 'sawtooth', school: 'butcher', r: 2, i: 0, name: 'Пила костоправа', v: [[3, 2]], d: 'Удары сильнее на {0}% за каждое кровотечение на враге, до 10 раз.',
     on: { attack: (S, m, f, v, t, c) => { c.mul += Math.min(10, f.bleed) * v[0] / 100; } } },
@@ -27,7 +27,7 @@ export const DISCIPLINE = [
   // Тень
   { id: 'ambush', school: 'shadow', r: 1, i: 18, name: 'Засада', v: [[35, 28]], d: 'Первое попадание — крит с +{0}% урона.',
     on: { attack: (S, m, f, v, t, c) => { if (!t.used) { t.used = true; c.crit = true; c.mul += v[0] / 100; } } } },
-  { id: 'sidestep', school: 'shadow', r: 1, i: 22, name: 'Скользящий шаг', v: [[5, 3], [1.5, .8]], d: '+{0}% уклонения. Уклонение лечит на {1}% макс. здоровья.',
+  { id: 'sidestep', school: 'evasion', secondary: 'healing', r: 1, i: 22, name: 'Скользящий шаг', v: [[5, 3], [1.5, .8]], d: '+{0}% уклонения. Уклонение лечит на {1}% макс. здоровья.',
     stat: (m, v) => { m.dodge += v[0]; }, on: { dodge: (S, m, f, v) => S.heal(m, m.max * v[1] / 100, 'sidestep') } },
   { id: 'nightwind', school: 'shadow', r: 1, i: 9, name: 'Ночной ветер', v: [[6, 4]], d: 'Каждый крит даёт +{0}% скорости атаки, до 4 раз.',
     on: { crit: (S, m, f, v, t) => { t.n = Math.min(4, (t.n || 0) + 1); } }, haste: (m, f, v, t) => (t.n || 0) * v[0] },
@@ -39,9 +39,9 @@ export const DISCIPLINE = [
   // Оковы
   { id: 'coldgrip', school: 'chain', r: 1, i: 5, name: 'Ледяная хватка', v: [[12, 7]], d: 'Полученный удар замедляет врага на {0}% на 1,5 с.',
     on: { struck: (S, m, f, v) => S.slow(m, f, v[0], 1.5) } },
-  { id: 'crush', school: 'chain', r: 1, i: 43, name: 'Смять доспех', v: [[2, 1]], d: 'Первые 4 попадания снижают броню врага на {0} каждое.',
+  { id: 'crush', school: 'chain', r: 1, i: 43, name: 'Смять доспех', v: [[4, 2]], d: 'Первые 4 попадания снижают броню врага на {0} каждое.',
     on: { hit: (S, m, f, v, t) => { if ((t.n || 0) < 4) { t.n = (t.n || 0) + 1; f.armor -= v[0]; } } } },
-  { id: 'shackleRush', school: 'chain', r: 1, i: 42, name: 'Звон кандалов', v: [[18, 11]], d: '+{0}% скорости атаки против замедленных и оглушённых врагов.',
+  { id: 'shackleRush', school: 'chain', r: 1, i: 42, name: 'Звон кандалов', v: [[30, 18]], d: '+{0}% скорости атаки против замедленных и оглушённых врагов.',
     haste: (m, f, v) => (f.slowT > 0 || f.stunT > 0 ? v[0] : 0) },
   { id: 'lockjaw', school: 'chain', r: 2, i: 25, name: 'Мёртвая хватка', v: [[1.1, .4]], d: 'Коронный приём оглушает врага на {0} с.',
     on: { ult: (S, m, f, v) => { S.stun(m, f, v[0]); } } },

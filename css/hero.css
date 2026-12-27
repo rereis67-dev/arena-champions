@@ -5,6 +5,19 @@ svg.emblem,.hb-head .hb-meta svg.emblem {
   border:1px solid var(--school); border-radius:34%; stroke-width:2;
 }
 .hb-head>svg.emblem { width:46px; height:46px; padding:6px }
+.shop .card[data-school] small { white-space:normal }
+.school-gain {
+  display:inline-block; color:color-mix(in srgb,var(--school) 55%,white);
+}
+.school-gain .emblem { width:1.25em; height:1.25em; margin-right:2px }
+.school-gain i { white-space:nowrap }
+.shop .card[data-school] .tx { min-width:0; max-height:100%; overflow:auto; scrollbar-width:thin }
+#school-preview { max-height:calc(100dvh - 16px); overflow:hidden }
+#school-preview>div .emblem { width:1.1em; height:1.1em; margin:0 0 0 4px }
+@media(max-height:600px) {
+  #school-preview>div { padding:1px }
+  #school-preview .ic { width:22px; height:22px }
+}
 .schools [data-preview] { grid-template-columns:minmax(0,1fr) auto }
 .schools b { display:flex; align-items:center; white-space:nowrap }
 .schools strong { justify-self:end }
@@ -95,6 +108,8 @@ svg.emblem,.hb-head .hb-meta svg.emblem {
   .schools .steps { display:none }
   .schools .fav { display:none }
   .schools .emblem { width:17px; height:17px; margin-right:2px }
+  .schools b { white-space:normal; overflow-wrap:anywhere }
+  .schools b .emblem { flex:none }
   .dock .me0 .face .pt { width:58px; height:70px }
 }
 @media(min-width:821px) and (max-width:1023px) and (min-height:520px),
