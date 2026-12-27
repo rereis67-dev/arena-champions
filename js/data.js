@@ -2,7 +2,12 @@ import { COMMONS } from './commons.js';
 import { ARTS } from './arts.js';
 import { RITUALS } from './rituals.js';
 import { SCHOOLS } from './schools.js';
+import { FIGHTERS } from './heroes.js';
 export { SCHOOLS };
+export const ACTIVE_SCHOOLS = 8;
+export const ROUND_RULE = 'Каждый раунд случайно закрываются 5 из 13 школ. Если любимая школа героя закрыта, нужно сменить героя. Для двойного приёма нужны обе школы. Изученные приёмы и очки сохраняются до возвращения школ.';
+export const availableSpell = (t, schools) => t.schools.every(s => schools.includes(s));
+export const availableHeroes = schools => FIGHTERS.filter(f => schools.includes(f.love[0]));
 
 export const SCHOOL_RULE = 'За каждую покупку, включая повторные и кубик: обычный приём +1, мифический +2, легендарный +4 очка школы. Только обычные приёмы бывают двойными: +1 каждой из двух школ. Мифические открываются с ур. 3 (10 очков), легендарные — с ур. 4 (20 очков) своей школы. Золотая карта считается одной покупкой. Продажа не снимает очки.';
 export const RARITY = {

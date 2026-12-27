@@ -1,0 +1,110 @@
+.shop .cards .card[data-school] {
+  --enamel:#5586bd; --ink:#1b3551; --trim:#f0d28c;
+  background:linear-gradient(150deg,var(--enamel),var(--ink) 75%);
+  border:1px solid #b9cce1; border-radius:9px;
+  box-shadow:inset 0 0 0 2px #12294688,0 4px 8px #06102177;
+}
+.shop .cards .card[data-school].lux { --enamel:#b78337; --ink:#50311e }
+.shop .cards .card.up { border-color:var(--trim) }
+.shop .cards .card .seal {
+  border-radius:5px; border:1px solid var(--rim);
+  box-shadow:0 0 0 2px #142841,0 3px 8px #0008;
+}
+.shop .cards .card b { color:white; text-shadow:0 1px 2px #082039 }
+.shop .cards .card p { color:#e2eefb; margin:5px 0 0; line-height:1.2 }
+.shop .cards .card .badges { margin:0; color:white }
+.shop .school-gain { color:white; font-size:12px }
+.shop .school-gain.gain-tier { color:#b4ffc7 }
+.shop .stars { display:flex; gap:3px; line-height:1; margin:3px 0; color:#193755 }
+.shop .stars i { font-style:normal; text-shadow:0 1px #ffffff4d }
+.shop .stars .lit { color:#ffe999; text-shadow:0 1px 2px #48351c,0 0 5px #ffec9880 }
+.shop .cards .rarity { color:#d9eaff; font-size:12px }
+.shop .cards .card>.g {
+  color:#fff1bf; background:linear-gradient(#26374b,#0c1a2c);
+  border:1px solid #d2b57c; border-radius:5px; padding:3px 7px;
+}
+.shop .cards .card>.poor { color:#ff998d }
+.dock .shop .act .b,.dock .shop header {
+  background:linear-gradient(#5179ae,#233f67); border:1px solid #9eb7d9;
+  box-shadow:inset 0 0 0 2px #1e365a77,0 2px 6px #0006; color:#f2f6ff;
+}
+.dock .shop .act .on { background:linear-gradient(#92672e,#4c3018); border-color:#ffe499 }
+.dock .shop .act .b:hover:not(:disabled) { filter:brightness(1.2) }
+.dock .shop .act .b svg { color:#ffe7a8 }
+.shop .act [data-a=lock]::after { content:none }
+@media(max-width:1023px),(max-height:639px) {
+  .shop .cards .card[data-school] { align-self:stretch; min-height:min-content }
+  .shop .cards .card[data-school] .tx { align-self:start; height:auto; overflow:visible }
+  .shop .cards .rarity { display:none }
+}
+@media(max-width:820px) and (min-height:520px) {
+  .schools .book-btn::after { content:none }
+  .schools .bans { white-space:nowrap }
+  .schools>div { gap:3px; width:min(272px,100%) }
+  .schools .school-row [data-preview] { min-height:24px; padding:2px 5px }
+  .schools .school-row .emblem { height:15px; width:15px }
+  .shop .cards .card[data-school] { padding-block:6px; gap:7px }
+  .shop .cards .card p { margin-top:2px }
+}
+@media(min-width:1024px) and (max-width:1239px) and (min-height:640px) {
+  .shop .cards .card[data-school] .tx { max-height:clamp(180px,29vh,250px); padding-inline:4px }
+  .shop .cards .card[data-school] .stars { margin-inline:-4px }
+  .shop .cards .card[data-school] b { font-size:14px }
+  .shop .cards .card[data-school] p { font-size:13px }
+}
+@media(min-width:1024px) and (min-height:640px) {
+  .shop .cards { gap:clamp(6px,.75vw,14px); padding:14px 0 35px; grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .shop .cards .card { min-width:0; min-height:clamp(192px,27vh,266px); overflow:visible }
+  .shop .cards .card[data-school] {
+    padding:clamp(18px,2.6vh,26px) 0 9px; gap:9px;
+    background:
+      linear-gradient(135deg,#fff5ce 0%,#ae864d 46%,transparent 50%) top left,
+      linear-gradient(225deg,#fff5ce 0%,#ae864d 46%,transparent 50%) top right,
+      linear-gradient(45deg,#fff5ce 0%,#ae864d 46%,transparent 50%) bottom left,
+      linear-gradient(315deg,#fff5ce 0%,#ae864d 46%,transparent 50%) bottom right,
+      radial-gradient(ellipse at 50% 0,#c9e8ff55,transparent 50%),
+      linear-gradient(155deg,var(--enamel) 15%,var(--ink) 85%);
+    background-size:16px 16px,16px 16px,16px 16px,16px 16px,100% 100%,100% 100%;
+    background-repeat:no-repeat;
+  }
+  .shop .cards .card .seal { width:clamp(44px,6.7vh,70px); height:clamp(44px,6.7vh,70px) }
+  .shop .cards .card .tx { width:100%; padding:0 7px; scrollbar-width:thin }
+  .shop .cards .card .badges {
+    display:flex; justify-content:center; position:absolute; top:-13px; left:0; right:0; gap:7px;
+  }
+  .shop .school-gain { filter:drop-shadow(0 2px 2px #0009) }
+  .shop .school-gain .emblem {
+    width:27px; height:29px; margin:0; padding:5px; border:0;
+    clip-path:polygon(50% 0,100% 24%,100% 76%,50% 100%,0 76%,0 24%);
+    background:linear-gradient(160deg,var(--school),color-mix(in srgb,var(--school) 40%,#111627));
+    color:white;
+  }
+  .shop .gain-tier .emblem { color:#fff5ae }
+  .shop .cards .school-gain span,.shop .cards .rarity {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  .shop .cards .stars {
+    justify-content:center; margin:0 -7px 8px; padding:3px 0;
+    background:linear-gradient(90deg,#b8defc40,#c6e3ff80,#b8defc40);
+    border-block:1px solid #d9f0ff40; font-size:clamp(13px,1.1vw,18px);
+  }
+  .shop .cards .card>.g {
+    position:absolute; bottom:-35px; left:6%; width:88%; height:29px;
+    display:flex; justify-content:center; align-items:center; border-radius:14px 4px;
+  }
+  .shop .cards .card kbd { top:12px; left:4px }
+  .shop .cards .card.no .tx { opacity:.76 }
+  .shop .cards .card.sold { border:1px dashed #b5cae299; background:#10203899 }
+}
+@media(min-width:1240px) and (min-height:640px) {
+  .dock .shop.p { grid-template-columns:minmax(0,1fr) 92px; gap:8px 14px }
+  .dock .shop .cards { grid-area:1/1; }
+  .dock .shop header { grid-area:2/1/3/-1; height:34px; justify-content:center; border-radius:5px 5px 12px 12px }
+  .dock .shop .act {
+    grid-area:1/2; grid-template-columns:1fr; align-content:center;
+    padding:0; background:none; gap:9px;
+  }
+  .dock .shop .act .b { width:100%; min-height:38px; border-radius:5px 10px 10px 5px }
+  .dock .shop .act .b svg { width:23px; height:23px }
+  .dock .shop .act [data-a=lock]::after { content:'Замок'; font-size:13px }
+}

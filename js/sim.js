@@ -1,5 +1,5 @@
 // Боевая симуляция. Не знает ничего о графике: только состояние и поток событий.
-import { TECH, FIGHTER, FOES, RELIC, RARITY, SCHOOLS, TIER, techVals } from './data.js';
+import { TECH, FIGHTER, FOES, RELIC, RARITY, SCHOOLS, TIER, techVals, availableSpell } from './data.js';
 import { ORDERS, WILL_MAX, WILL_RATE } from './meta.js';
 import { schoolStats } from './schools.js';
 
@@ -68,7 +68,7 @@ export function makeFighter(build, side) {
   };
   const techs = build.techs || base.techs || {};
   const n = build.schoolPoints ?? pointsFromLevels(techs);
-  for (const s in n) m.tiers[s] = schoolTier(s, n[s]);
+  for (const s in n) if (!build.sch || build.sch.includes(s)) m.tiers[s] = schoolTier(s, n[s]);
   schoolStats(m, build, n);
   function apply(source, stat, values, tier = 1) {
     if (!stat) return;
@@ -80,7 +80,9 @@ export function makeFighter(build, side) {
     credit(m.regenPctSources, source, m.regenPct - regenPct);
   }
   for (const id in techs) {
-    const t = TECH[id], v = techVals(t, techs[id]);
+    const t = TECH[id];
+    if (build.sch && !availableSpell(t, build.sch)) continue;
+    const v = techVals(t, techs[id]);
     const interval = t.every && t.every - (t.schools.includes('health') ? m.healthInterval : 0);
     m.techs.push({ t, v, mem: {}, interval, next: t.first ?? interval });
     apply(id, t.stat, v);

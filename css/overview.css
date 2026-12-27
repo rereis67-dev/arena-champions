@@ -1,0 +1,50 @@
+#ui .top button.clk { width:auto; cursor:pointer; pointer-events:auto }
+.clk span,.ctl [data-a=overview] { color:#ffe6ae }
+.clk span { background:#304e76; border:1px solid #92afd5; border-radius:6px; padding:5px 9px; font-size:15px }
+.clk:is(:hover,:focus-visible) span { background:#426998 }
+.box:has(.overview) {
+  width:min(1260px,100%); padding:16px; border:2px solid #8298be; border-radius:16px;
+  background:linear-gradient(155deg,#162443,#344d80); color:#f0f5ff;
+}
+.overview h2 { text-align:center; margin:0 40px 10px; color:#fff1d1 }
+.overview .sg { display:inline-flex; margin-bottom:12px }
+.stat-scroll { max-height:calc(100dvh - 216px); overflow:auto; scrollbar-width:thin; border:1px solid #9db5d859 }
+.overview table { width:100%; font-size:15px; border-spacing:0; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums }
+.overview tr { --row-bg:#213459 }
+.overview tbody tr:nth-child(even) { --row-bg:#2a416d }
+.overview tbody tr.self { --row-bg:#465f94; color:#ffe296 }
+.overview tbody tr.out { --row-bg:#212c43; color:#afbdd3 }
+.overview th,.overview td { padding:7px 9px; background:var(--row-bg); border-bottom:1px solid #b6cbf52e }
+.overview th:first-child { position:sticky; left:0; text-align:left; z-index:1; box-shadow:1px 0 #b6cbf52e }
+.overview thead th { position:sticky; top:0; z-index:2; background:#172640; color:#dce8fa; font-size:13px }
+.overview thead th:first-child { z-index:3 }
+.overview th button,.stat-strip,.stat-strip span,.stat-tree { display:flex; align-items:center; gap:6px }
+.overview th button { text-align:left; font-weight:700 }
+.overview th small { display:block; color:#c5d4e9; font-size:12px; margin-top:3px }
+.overview strong { width:36px; line-height:32px; text-align:center; border:2px solid #7dd98b; border-radius:50%; background:#12213c }
+.overview .out strong { border-color:#8191ae }
+.overview .pt { width:40px; height:42px; border-radius:6px }
+.stat-tree,.stat-strip { margin:auto; justify-content:center }
+.stat-tree svg { width:24px; height:24px; color:#ffd889 }
+.stat-strip .ic { width:32px; height:32px }
+.stat-strip .emblem { margin:0; width:27px; height:27px }
+.overview .inactive { opacity:.55 }
+.overview p { font-size:13px; color:#d9e5f4; margin:10px 0 0 }
+@media(max-width:1023px),(max-height:639px) {
+  #ui .top button.clk { padding:0; gap:0; width:46px }
+  .clk span { padding:2px; font-size:12px }
+  .clk small { display:none }
+}
+@media(max-width:640px),(max-height:519px) {
+  .box:has(.overview) { padding:8px }
+  .overview h2 { font-size:18px; margin-bottom:6px }
+  .overview .sg { margin-bottom:6px }
+  .overview th,.overview td { padding:4px; font-size:13px }
+  .overview .pt { width:26px; height:32px }
+  .overview strong { width:29px; line-height:25px }
+  .overview th button { gap:3px }
+  .stat-scroll { max-height:calc(100dvh - 176px) }
+  .ctl { gap:4px }
+  .ctl .b { padding-inline:6px; font-size:13px }
+  .ctl .sg .b { min-width:35px; padding-inline:2px }
+}

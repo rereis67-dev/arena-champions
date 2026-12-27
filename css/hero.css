@@ -76,6 +76,20 @@ svg.emblem,.hb-head .hb-meta svg.emblem {
   background:#060b13ed; color:#ffe09a; min-width:14px; text-align:center; border-radius:5px;
 }
 .school-spells .new { animation:pop .45s cubic-bezier(.2,1.6,.4,1) }
+.pick .grid button:disabled { filter:grayscale(1); opacity:.5; cursor:default }
+.pick .ban-mark { position:absolute; inset:0; display:grid; place-items:center; font-size:34px; color:white; text-shadow:0 2px 4px black }
+.replacements { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px }
+.replacements button { justify-content:start; text-align:left; height:auto; padding:8px }
+.replacements small { display:block; color:var(--gold) }
+.schools .bans { background:none; min-height:22px; padding:0; border:0; color:#ffb99d; font-size:13px }
+@container (width < 180px) {
+  .schools .book-btn::after { content:none }
+  .schools .book-btn span { display:none }
+}
+@container (height < 510px) {
+  .schools [data-preview] { min-height:28px; padding:4px 6px; gap:3px }
+  .schools .effect,.schools .steps,.schools small { display:none }
+}
 .schools.combat-schools { display:none }
 @media(min-width:1024px) and (min-height:640px) {
   .schools.combat-schools {

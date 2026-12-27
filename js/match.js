@@ -1,5 +1,5 @@
 // Матч: 8 участников, лавка приёмов, золото, опыт, реликвии, ставки. Состояние — чистый JSON.
-import { TECHS, TECH, FIGHTERS, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, SCHOOLS, TIER, spellUnlocked } from './data.js';
+import { TECHS, TECH, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, SCHOOLS, TIER, spellUnlocked, ACTIVE_SCHOOLS, availableHeroes, availableSpell } from './data.js';
 import { EVENTS, MODES, mastery } from './meta.js';
 import { RUNES, RUNE, LANDS } from './runes.js';
 import { rng, Fight, odds, schoolCounts, pointsFromLevels, addSchoolPoints } from './sim.js';
@@ -13,12 +13,41 @@ const schoolKey = s => legacySchools[s] || s;
 const playerFirst = pair => pair[1] === 0 && !pair[2] ? [0, pair[0]] : pair;
 const NAMES = ['Одрик', 'Хальма', 'Бес', 'Рутгар', 'Ясень', 'Скорна', 'Тихий', 'Велена', 'Гнат', 'Ирма', 'Корвус', 'Дол'];
 
+// Отдельный генератор: покупки и обновления лавки не меняют будущие запреты.
+export function drawSchools(seed, round = 0, previous = []) {
+  const rand = rng(seed ^ Math.imul(round, 0x9e3779b9));
+  const pool = Object.keys(SCHOOLS);
+  for (;;) {
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const schools = pool.slice(0, ACTIVE_SCHOOLS);
+    if ((previous?.length !== ACTIVE_SCHOOLS || schools.some(s => !previous.includes(s))) && availableHeroes(schools).length >= 8) return schools;
+  }
+}
+
+function switchHero(p, id) {
+  if (id === p.fighter) return;
+  p.talentsByHero ??= {};
+  p.talentsByHero[p.fighter] = p.tal;
+  p.fighter = id;
+  p.tal = p.talentsByHero[id] || [null, null, null];
+}
+
+function earn(p, amount) {
+  p.gold += amount;
+  p.earned += amount;
+}
+
 export class Match {
   constructor(data) {
     Object.assign(this, data);
     if (this.pairs) this.pairs = this.pairs.map(playerFirst);
-    if (this.sch) this.sch = [...new Set(this.sch.map(schoolKey).filter(s => SCHOOLS[s]))];
+    if (this.players && this.sch?.length !== ACTIVE_SCHOOLS) this.rotateSchools();
     for (const p of this.players || []) {
+      if (p.earned == null) { p.earned = p.gold; p.partialGold = true; }
+      p.losses ??= p.life > 0 ? Math.max(0, this.round - (this.mode === 'full' ? 1 : 3) - p.wins) : null;
       for (const id in p.techs) if (!TECH[id]) {
         p.gold += 3 * p.techs[id];
         delete p.techs[id];
@@ -29,35 +58,66 @@ export class Match {
         if (SCHOOLS[s]) points[s] = (points[s] || 0) + n;
       }
       p.schoolPoints = points;
-      // В старой лавке могут остаться карты закрытой редкости, даже под замком.
-      let pool;
-      p.shop?.forEach((id, i) => {
-        if (!id || (TECH[id]?.schools.some(s => this.sch.includes(s)) && spellUnlocked(p, TECH[id]))) return;
-        pool ??= this.spellPool(p);
-        p.shop[i] = pool.length ? pool[this.int(pool.length)].id : null;
-        if (p.lux === i) p.lux = -1;
-      });
+      if (p.life <= 0) continue;
+      this.refreshLocked(p);
       if (p.rune === 'rare' && !this.spellPool(p, { min: 2 }).length) p.rune = null;
     }
   }
   static create(fighter, seed = (Math.random() * 2 ** 31) | 0, o = {}) {
     const mode = o.mode || 'full', q = mode !== 'full', life = MODES[mode].life, lg = o.lg ?? 2, ml = mastery(o.xp || 0).l;
     const g = new Match({ v: 2, seed, n: 0, round: q ? 3 : 1, mode, lg, day: o.day || 0, life0: life, env: null, rev: -1, over: false, place: 0, bet: null, relicOffer: null, relicK: 0, land: null, landOffer: null, sch: null, last: null, log: [] });
-    const names = g.shuffle(NAMES), pool = g.shuffle(FIGHTERS.map(f => f.id).filter(i => i !== fighter));
+    g.sch = drawSchools(seed);
+    const eligible = availableHeroes(g.sch).map(f => f.id);
+    if (!eligible.includes(fighter)) {
+      g.repick = fighter;
+      fighter = eligible[0];
+    }
+    const names = g.shuffle(NAMES), pool = g.shuffle(eligible.filter(i => i !== fighter));
     g.players = Array.from({ length: 8 }, (_, i) => ({ id: i, name: i ? names[i] : 'Вы', fighter: i ? pool[i - 1] : fighter, life, gold: (q ? 16 : 5) + (i === 0 && ml >= 2 ? 2 : 0), xp: 0, rank: q ? 3 : 1, lux: -1, ml: i ? 0 : ml, free: i === 0 && ml >= 4 ? 1 : 0, streak: 0,
       techs: {}, schoolPoints: {}, relics: [], tal: [null, null, null], aw: 0, shop: [], locked: false, lastFoe: -1, place: 0, skill: i ? Math.min(.98, .3 + lg * .09 + g.rand() * .4) : 1, wins: 0, rt: {}, buff: {}, rune: null, rc: 0, disc: 0, ran: 0 }));
-    // В лавке шесть школ; любимая школа героя всегда среди них.
-    const love = FIGHTER[fighter].love[0]; g.sch = [love, ...g.shuffle(Object.keys(SCHOOLS).filter(s => s !== love)).slice(0, 5)];
-    for (const p of g.players) { g.roll(p); if (q) { const r = g.shuffle(RELICS.map(x => x.id)).slice(0, 3); if (p.id) p.relics.push(r[0]); else g.relicOffer = r; } }
+    for (const p of g.players) {
+      p.earned = p.gold; p.losses = 0;
+      g.roll(p);
+      if (q) { const r = g.shuffle(RELICS.map(x => x.id)).slice(0, 3); if (p.id) p.relics.push(r[0]); else g.relicOffer = r; }
+    }
     g.landOffer = g.shuffle(LANDS.map(x => x.id)).slice(0, 3); g.plan();
     return g;
+  }
+  rotateSchools(round = this.round) {
+    this.sch = drawSchools(this.seed, round, this.sch);
+    const living = this.alive();
+    const pool = this.shuffle(availableHeroes(this.sch).map(f => f.id).filter(id => !living.some(p => p.fighter === id)));
+    for (const p of living) {
+      if (this.sch.includes(FIGHTER[p.fighter].love[0])) continue;
+      if (!p.id) this.repick = p.fighter;
+      switchHero(p, pool.pop());
+    }
+  }
+  replacements() {
+    const taken = new Set(this.alive().filter(p => p.id).map(p => p.fighter));
+    return availableHeroes(this.sch).filter(f => !taken.has(f.id));
+  }
+  replaceHero(id) {
+    if (!this.repick || !this.replacements().some(f => f.id === id)) return false;
+    switchHero(this.me, id);
+    this.repick = null;
+    return true;
+  }
+  refreshLocked(p) {
+    let pool;
+    p.shop?.forEach((id, i) => {
+      if (!id || (TECH[id] && availableSpell(TECH[id], this.sch) && spellUnlocked(p, TECH[id]))) return;
+      pool ??= this.spellPool(p);
+      p.shop[i] = pool.length ? pool[this.int(pool.length)].id : null;
+      if (p.lux === i) p.lux = -1;
+    });
   }
   // --- земля: голосуют все, голос игрока считается за два, при равенстве побеждает его выбор. Соперники закупаются после голосования
   vote(id) {
     const o = this.landOffer; if (!o?.includes(id)) return null;
     this.votes = this.players.map(p => (p.id ? o[this.int(3)] : id)); const n = x => this.votes.filter(v => v === x).length + (x === id ? 1.5 : 0);
     const L = this.land = [...o].sort((a, b) => n(b) - n(a))[0]; this.landOffer = null;
-    for (const p of this.players) { if (L === 'hoard') p.gold += 8; if (L === 'row') p.free++; if (L === 'armory') for (const r of p.relics) if (!FLAT.includes(r)) p.rt[r] = this.tier(0); }
+    for (const p of this.players) { if (L === 'hoard') earn(p, 8); if (L === 'row') p.free++; if (L === 'armory') for (const r of p.relics) if (!FLAT.includes(r)) p.rt[r] = this.tier(0); }
     if (L === 'armory' && this.relicOffer) { const c = this.shuffle(RELICS.map(r => r.id).filter(r => !FLAT.includes(r) && !this.relicOffer.includes(r))); this.relicOffer = this.relicOffer.map(r => (FLAT.includes(r) ? c.pop() : r)); this.relicK = this.tier(0); } if (L === 'tempest' && this.round >= 3 && !this.trial && !this.env) this.env = this.event();
     this.bots(); return L;
   }
@@ -80,7 +140,7 @@ export class Match {
   cost(p, id) { return Math.max(1, RARITY[TECH[id].r].cost - (p.disc || 0)); }
 
   spellPool(p, { school, min = 1, cube = false } = {}) {
-    return TECHS.filter(t => t.schools.some(s => this.sch.includes(s)) && (!school || t.schools.includes(school))
+    return TECHS.filter(t => availableSpell(t, this.sch) && (!school || t.schools.includes(school))
       && t.r >= min && spellUnlocked(p, t) && (p.techs[t.id] || 0) < t.max
       && (!cube || !p.shop.includes(t.id)));
   }
@@ -105,7 +165,7 @@ export class Match {
   }
   canBuy(p, i) {
     const id = p.shop[i]; if (!id) return 'пусто';
-    if (!spellUnlocked(p, TECH[id])) return 'школа закрыта';
+    if (!availableSpell(TECH[id], this.sch) || !spellUnlocked(p, TECH[id])) return 'школа закрыта';
     if (p.gold < this.cost(p, id)) return 'мало золота';
     if ((p.techs[id] || 0) >= TECH[id].max) return 'предел';
     return '';
@@ -155,13 +215,13 @@ export class Match {
   fightSeed(i) { return (this.seed ^ (this.round * 7349)) + i * 101; }
   myFight() {
     const seed = this.fightSeed(0), foe = this.myFoe();
-    return new Fight(this.build(this.me), this.trial ? { foe: this.trial } : this.build(foe), seed);
+    return new Fight(this.build(this.me), this.trial ? { foe: this.trial, sch: this.sch } : this.build(foe), seed);
   }
   duels(mine = this.myFight()) {
     const pairs = this.trial ? this.alive().map(p => [p.id, null]) : this.pairs;
     return pairs.map(([a, b, ghost], i) => ({
       a, b, ghost,
-      fight: a === 0 ? mine : new Fight(this.build(this.players[a]), this.trial ? { foe: this.trial } : this.build(this.players[b]), this.fightSeed(i + 1))
+      fight: a === 0 ? mine : new Fight(this.build(this.players[a]), this.trial ? { foe: this.trial, sch: this.sch } : this.build(this.players[b]), this.fightSeed(i + 1))
     }));
   }
   // Засчитать раунд. mine — завершённый бой игрока.
@@ -169,8 +229,14 @@ export class Match {
     const feud = this.env === 'feud', blood = this.land === 'blood', loss = (win, hpLeft) => Math.round((3 + this.round * .75 + 9 * hpLeft) * (feud ? 1.5 : 1) * (blood ? 1.3 : 1)), res = []; let rev = false;
     const apply = (p, won, foe, hp) => {
       p.streak = won ? Math.max(1, p.streak + 1) : Math.min(-1, p.streak - 1);
-      const d = won ? 0 : loss(won, hp); p.life = Math.max(0, p.life - d); const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0; p.gold += pity; if (won) { p.wins++; if (this.land === 'grove') p.life = Math.min(this.life0, p.life + 2); p.gold += 1 + (blood ? 2 : 0) + (this.env === 'gold' ? 4 : feud ? 3 : 0); }
-      if (p.id === 0 && foe >= 0) { if (!won) this.rev = foe; else if (this.rev === foe) { rev = true; this.rev = -1; p.gold += 2; } }
+      const d = won ? 0 : loss(won, hp); p.life = Math.max(0, p.life - d);
+      const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0;
+      if (won) {
+        p.wins++;
+        if (this.land === 'grove') p.life = Math.min(this.life0, p.life + 2);
+        earn(p, 1 + (blood ? 2 : 0) + (this.env === 'gold' ? 4 : feud ? 3 : 0));
+      } else { p.losses++; earn(p, pity); }
+      if (p.id === 0 && foe >= 0) { if (!won) this.rev = foe; else if (this.rev === foe) { rev = true; this.rev = -1; earn(p, 2); } }
       res.push({ id: p.id, won, foe, d, pity });
     };
     if (this.trial) {
@@ -180,7 +246,11 @@ export class Match {
       A.culls = f.f[0].culls;
       if (!ghost) B.culls = f.f[1].culls;
       const w = f.winner, hp = f.f[w].hp / f.f[w].max;
-      if (this.bet && this.feature && this.feature[0] === a && this.feature[1] === b) { this.bet.won = this.bet.side === w; this.bet.pay = this.bet.won ? Math.max(this.bet.sum + 1, Math.round(this.bet.sum * this.bet.k)) : 0; this.me.gold += this.bet.pay; }
+      if (this.bet && this.feature && this.feature[0] === a && this.feature[1] === b) {
+        this.bet.won = this.bet.side === w;
+        this.bet.pay = this.bet.won ? Math.max(this.bet.sum + 1, Math.round(this.bet.sum * this.bet.k)) : 0;
+        if (this.bet.won) { this.me.gold += this.bet.sum; earn(this.me, this.bet.pay - this.bet.sum); }
+      }
       A.lastFoe = b; apply(A, w === 0, b, hp); if (!ghost) { B.lastFoe = a; apply(B, w === 1, a, hp); }
     });
     const before = this.players.filter(p => p.place).length, dead = this.players.filter(p => p.life <= 0 && !p.place).sort((a, b) => a.wins - b.wins);
@@ -189,7 +259,17 @@ export class Match {
     const left = this.alive(); if (left.length === 1) left[0].place = 1;
     this.last = { round: this.round, res, bet: this.bet, inc: {}, rev, env: this.env };
     if (this.me.place) { this.over = true; this.place = this.me.place; return this.last; }
-    for (const p of this.alive()) { const inc = this.income(p); if (p.id === 0) this.last.inc = inc; p.gold += inc.base + inc.interest + inc.streak + inc.relic + (p.id && this.lg >= 4 ? 1 : 0); p.free = (p.ml >= 4 ? 1 : 0) + (this.land === 'row' ? 1 : 0); p.ran = p.disc = 0; p.rune = null; p.buff = {}; this.addXp(p, this.land === 'academy' ? 4 : 2); if (!p.locked) this.roll(p); p.locked = false; }
+    this.rotateSchools(this.round + 1);
+    for (const p of this.alive()) if (p.locked) this.refreshLocked(p);
+    for (const p of this.alive()) {
+      const inc = this.income(p);
+      if (p.id === 0) this.last.inc = inc;
+      earn(p, inc.base + inc.interest + inc.streak + inc.relic + (p.id && this.lg >= 4 ? 1 : 0));
+      p.free = (p.ml >= 4 ? 1 : 0) + (this.land === 'row' ? 1 : 0); p.ran = p.disc = 0; p.rune = null; p.buff = {};
+      this.addXp(p, this.land === 'academy' ? 4 : 2);
+      if (!p.locked) this.roll(p);
+      p.locked = false;
+    }
     if (RELIC_ROUNDS.includes(this.round)) { const k = this.tier(RELIC_ROUNDS.indexOf(this.round)); for (const p of this.alive()) { const o = this.shuffle(RELICS.filter(r => !p.relics.includes(r.id) && !(k && FLAT.includes(r.id))).map(r => r.id)).slice(0, 3); if (p.id === 0) { this.relicOffer = o; this.relicK = k; } else this.give(p, o[this.int(3)], k); } }
     this.round++; this.plan(); this.bots();
     return this.last;

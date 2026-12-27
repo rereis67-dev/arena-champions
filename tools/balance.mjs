@@ -1,5 +1,6 @@
 // node tools/balance.mjs [samples] [seed] [--shared | --preferred] [--focused] [--matrix]
-import { FIGHTERS, RARITY, RELICS, SCHOOLS, TECHS, spellUnlocked } from '../js/data.js';
+import { FIGHTERS, RARITY, RELICS, TECHS, spellUnlocked, availableSpell } from '../js/data.js';
+import { drawSchools } from '../js/match.js';
 import { addSchoolPoints, quick, rng } from '../js/sim.js';
 
 const samples = Number(process.argv[2] ?? 32), seed = Number(process.argv[3] ?? 7123);
@@ -14,22 +15,18 @@ const stages = focused ? [
   { round: 8, cards: 26, talents: 1, relics: 2 },
   { round: 14, cards: 53, talents: 2, relics: 3 },
 ];
-const schools = Object.keys(SCHOOLS);
 const ids = FIGHTERS.map(h => h.id);
 const wins = ids.map(() => stages.map(() => 0));
 const matrix = ids.map(() => ids.map(() => 0));
 const pick = (list, rand) => list[Math.floor(rand() * list.length)];
 
 // Rounds 1, 2, 7 and 13 are PvE. Alternate shared and preferred-school PvP builds.
-function build(hero, stage, sample, roll) {
+function build(hero, stage, sample, roll, active) {
   const rand = rng(roll), techs = {}, schoolPoints = {}, relics = [];
   const preferred = process.argv.includes('--preferred') || (!process.argv.includes('--shared') && sample % 2);
-  const available = schools.slice(), active = [];
-  while (active.length < 6) active.push(...available.splice(Math.floor(rand() * available.length), 1));
-  if (preferred && !active.includes(hero.love[0])) active[0] = hero.love[0];
   const primary = preferred ? hero.love[0] : active[0];
   const secondary = active.find(s => s !== primary);
-  const catalog = TECHS.filter(t => t.schools.some(s => active.includes(s)));
+  const catalog = TECHS.filter(t => availableSpell(t, active));
   let gold = stage.cards * RARITY[1].cost;
   for (let i = 0; gold >= RARITY[1].cost; i++) {
     const school = focused ? (i % 5 === 4 ? secondary : primary) : (i % 4 === 0 ? primary : null);
@@ -54,8 +51,17 @@ let duels = 0, mirrors = 0, left = 0;
 for (const [k, stage] of stages.entries()) {
   for (let n = 0; n < samples; n++) {
     const roll = random() * 2 ** 32 >>> 0;
-    const builds = FIGHTERS.map(h => build(h, stage, n, roll));
+    const draws = [];
     for (let i = 0; i < ids.length; i++) for (let j = i; j < ids.length; j++) {
+      let draft = draws.find(d => d.active.includes(FIGHTERS[i].love[0]) && d.active.includes(FIGHTERS[j].love[0]));
+      while (!draft) {
+        const active = drawSchools(roll + draws.length);
+        const entry = { active, builds: [] };
+        draws.push(entry);
+        if (active.includes(FIGHTERS[i].love[0]) && active.includes(FIGHTERS[j].love[0])) draft = entry;
+      }
+      const { builds, active } = draft;
+      for (const h of [i, j]) builds[h] ??= build(FIGHTERS[h], stage, n, roll, active);
       const fightSeed = i === j ? roll ^ i : random() * 2 ** 32 >>> 0;
       for (const [a, b] of i === j ? [[i, i]] : [[i, j], [j, i]]) {
         const fight = quick(builds[a], builds[b], fightSeed);
