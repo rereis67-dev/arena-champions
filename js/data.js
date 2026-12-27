@@ -1,27 +1,36 @@
 // Арена чемпионов — все игровые данные. Числа приёма: [основа, прирост за уровень].
+import { DISCIPLINE } from './discipline.js';
+import { WILD } from './wild.js';
+
+const at = [1, 4, 10, 20, 40];
+export const SCHOOL_RULE = 'За каждую покупку, включая повторные и кубик: обычный приём +1, мифический +2, легендарный +4 очка школы. Мифические открываются с ур. 3 (10 очков), легендарные — с ур. 4 (20 очков) своей школы. Золотая карта считается одной покупкой. Продажа не снимает очки.';
 export const SCHOOLS = {
-  butcher: { name: 'Мясники', color: '#a8322a', at: [2, 3, 5], bonus: [20, 45, 90], text: 'кровотечение наносит +{0}% урона' },
-  wall:    { name: 'Стена',   color: '#8d9aa3', at: [2, 3, 5], bonus: [10, 18, 32], text: 'щит на {0}% здоровья в начале боя' },
-  shadow:  { name: 'Тень',    color: '#7c6f91', at: [2, 3, 5], bonus: [6, 11, 20],  text: '+{0}% уклонения и шанса крита' },
-  brazier: { name: 'Жаровня', color: '#cf6a2c', at: [2, 3, 5], bonus: [20, 40, 80], text: 'ожог наносит +{0}% урона' },
-  snake:   { name: 'Змея',    color: '#7f9440', at: [2, 3, 5], bonus: [20, 40, 80], text: 'яд наносит +{0}% урона' },
-  storm:   { name: 'Гроза',   color: '#6d9fc4', at: [2, 3, 5], bonus: [15, 35, 70], text: 'молнии наносят +{0}% урона' },
-  pack:    { name: 'Стая',    color: '#a17a4c', at: [2, 3, 5], bonus: [8, 16, 30],  text: '+{0}% атаки и здоровья' },
-  chain:   { name: 'Оковы',   color: '#5f8c86', at: [2, 3, 5], bonus: [8, 15, 26],  text: 'враг наносит на {0}% меньше урона' },
+  butcher: { name: 'Мясники', color: '#a8322a', at, bonus: [8, 20, 45, 70, 90], text: 'кровотечение наносит +{0}% урона' },
+  wall:    { name: 'Стена',   color: '#8d9aa3', at, bonus: [4, 10, 18, 25, 32], text: 'щит на {0}% здоровья в начале боя' },
+  shadow:  { name: 'Тень',    color: '#7c6f91', at, bonus: [2, 6, 11, 15, 20], text: '+{0}% уклонения и шанса крита' },
+  brazier: { name: 'Жаровня', color: '#cf6a2c', at, bonus: [8, 20, 40, 60, 80], text: 'ожог наносит +{0}% урона' },
+  snake:   { name: 'Змея',    color: '#7f9440', at, bonus: [8, 20, 40, 60, 80], text: 'яд наносит +{0}% урона' },
+  storm:   { name: 'Гроза',   color: '#6d9fc4', at, bonus: [6, 15, 35, 52, 70], text: 'молнии наносят +{0}% урона' },
+  pack:    { name: 'Стая',    color: '#a17a4c', at, bonus: [3, 8, 16, 23, 30], text: '+{0}% атаки и здоровья' },
+  chain:   { name: 'Оковы',   color: '#5f8c86', at, bonus: [3, 8, 15, 20, 26], text: 'враг наносит на {0}% меньше урона' },
 };
 
 export const RARITY = {
-  1: { name: 'Обычный', cost: 2, color: '#b9b2a4' },
-  2: { name: 'Редкий',  cost: 3, color: '#7fa6c4' },
-  3: { name: 'Легендарный', cost: 5, color: '#d2a04c' },
+  1: { name: 'Обычный', cost: 2, points: 1, unlock: 0, color: '#b9b2a4' },
+  2: { name: 'Мифический', cost: 3, points: 2, unlock: 3, color: '#bb91ec' },
+  3: { name: 'Легендарный', cost: 5, points: 4, unlock: 4, color: '#d2a04c' },
 };
+export function spellUnlocked(p, t) {
+  const level = RARITY[t.r].unlock;
+  return !level || (p.schoolPoints[t.school] || 0) >= SCHOOLS[t.school].at[level - 1];
+}
 export const MAX_TECH_LEVEL = 4;
 
 // on: обработчики боя. S — бой, m — владелец, f — враг, v — числа уровня, t — память приёма, c — контекст удара.
 export const TECHS = [
   // Мясники
   { id: 'jag', school: 'butcher', r: 1, name: 'Рваный край', v: [[1, 1]], d: 'Каждый удар накладывает {0} кровотечения.',
-    on: { hit: (S, m, f, v) => S.bleed(m, f, v[0]) } },
+    on: { hit: (S, m, f, v) => S.bleed(m, f, v[0], 'jag') } },
   { id: 'cleaver', school: 'butcher', r: 1, name: 'Тесак', v: [[12, 9]], d: '+{0}% атаки.', stat: (m, v) => { m.atkPct += v[0]; } },
   { id: 'scent', school: 'butcher', r: 2, name: 'Запах крови', v: [[18, 11]], d: '+{0}% скорости атаки, пока враг истекает кровью.',
     haste: (m, f, v) => (f.bleed > 0 ? v[0] : 0) },
@@ -48,20 +57,20 @@ export const TECHS = [
   { id: 'blades', school: 'shadow', r: 3, name: 'Сто клинков', v: [[35, 20], [45, 18]], d: 'Криты сильнее на {0}% и сразу наносят ещё один удар на {1}% атаки.', stat: (m, v) => { m.critMul += v[0]; },
     on: { crit: (S, m, f, v) => { S.fx('blades', m, f); S.hurt(m, f, m.atk * v[1] / 100, 'phys', 'blades'); } } },
   // Жаровня
-  { id: 'oil', school: 'brazier', r: 1, name: 'Горящее масло', v: [[2, 1.5]], d: 'Каждый удар накладывает {0} ожога.', on: { hit: (S, m, f, v) => S.burn(m, f, v[0]) } },
-  { id: 'embers', school: 'brazier', r: 1, name: 'Угли под кожей', v: [[1.5, 1.2]], d: 'Каждый полученный удар накладывает на врага {0} ожога.', on: { struck: (S, m, f, v) => S.burn(m, f, v[0]) } },
+  { id: 'oil', school: 'brazier', r: 1, name: 'Горящее масло', v: [[2, 1.5]], d: 'Каждый удар накладывает {0} ожога.', on: { hit: (S, m, f, v) => S.burn(m, f, v[0], 'oil') } },
+  { id: 'embers', school: 'brazier', r: 1, name: 'Угли под кожей', v: [[1.5, 1.2]], d: 'Каждый полученный удар накладывает на врага {0} ожога.', on: { struck: (S, m, f, v) => S.burn(m, f, v[0], 'embers') } },
   { id: 'ring', school: 'brazier', r: 2, name: 'Огненное кольцо', v: [[40, 28], [3, 2]], every: 5, d: 'Каждые 5 с волна огня: {0} урона и {1} ожога.',
-    on: { every: (S, m, f, v) => { S.fx('ring', m, f); S.hurt(m, f, v[0] * m.power, 'magic', 'ring'); S.burn(m, f, v[1]); } } },
+    on: { every: (S, m, f, v) => { S.fx('ring', m, f); S.hurt(m, f, v[0] * m.power, 'magic', 'ring'); S.burn(m, f, v[1], 'ring'); } } },
   { id: 'temper', school: 'brazier', r: 2, name: 'Закалка', v: [[16, 11]], d: '+{0}% к силе эффектов: огонь, яд, молнии, кровотечение.', stat: (m, v) => { m.powerPct += v[0]; } },
   { id: 'pyre', school: 'brazier', r: 3, name: 'Погребальный костёр', v: [[10, 6]], every: 7, d: 'Каждые 7 с пламя на враге вспыхивает: {0} урона за каждый ожог.',
     on: { every: (S, m, f, v) => { if (f.burnS > 1) { S.fx('pyre', m, f); S.hurt(m, f, f.burnS * v[0] * S.schoolMul(m, 'brazier') * m.power, 'magic', 'pyre'); } } } },
   // Змея
-  { id: 'venom', school: 'snake', r: 1, name: 'Отравленное лезвие', v: [[1, .7]], d: 'Каждый удар накладывает {0} яда. Яд не проходит до конца боя.', on: { hit: (S, m, f, v) => S.poison(m, f, v[0]) } },
-  { id: 'bitter', school: 'snake', r: 1, name: 'Горькая кровь', v: [[1, .7]], d: 'Каждый полученный удар накладывает на врага {0} яда.', on: { struck: (S, m, f, v) => S.poison(m, f, v[0]) } },
+  { id: 'venom', school: 'snake', r: 1, name: 'Отравленное лезвие', v: [[1, .7]], d: 'Каждый удар накладывает {0} яда. Яд не проходит до конца боя.', on: { hit: (S, m, f, v) => S.poison(m, f, v[0], 'venom') } },
+  { id: 'bitter', school: 'snake', r: 1, name: 'Горькая кровь', v: [[1, .7]], d: 'Каждый полученный удар накладывает на врага {0} яда.', on: { struck: (S, m, f, v) => S.poison(m, f, v[0], 'bitter') } },
   { id: 'numb', school: 'snake', r: 2, name: 'Онемение', v: [[13, 8]], d: 'Отравленный враг атакует на {0}% медленнее.', foeHaste: (m, f, v) => (f.poisonS > 0 ? -v[0] : 0) },
   { id: 'milk', school: 'snake', r: 2, name: 'Сцеживание', v: [[40, 28]], d: 'Лечит вас на {0}% урона от яда.', on: { poisonTick: (S, m, f, v, t, c) => S.heal(m, c.dmg * v[0] / 100, 'milk') } },
   { id: 'asp', school: 'snake', r: 3, name: 'Укус аспида', v: [[30, 16]], every: 6, d: 'Каждые 6 с увеличивает яд на враге на {0}%.',
-    on: { every: (S, m, f, v) => { if (f.poisonS > 0) { S.fx('asp', m, f); S.poison(m, f, 1 + f.poisonS * v[0] / 100); } } } },
+    on: { every: (S, m, f, v) => { if (f.poisonS > 0) { S.fx('asp', m, f); S.poison(m, f, 1 + f.poisonS * v[0] / 100, 'asp'); } } } },
   // Гроза
   { id: 'spark', school: 'storm', r: 1, name: 'Искра', v: [[45, 40]], d: 'Каждый четвёртый удар бьёт молнией на {0} урона.',
     on: { hit: (S, m, f, v, t) => { t.n = (t.n || 0) + 1; if (t.n % 4 === 0) S.bolt(m, f, v[0], 'spark'); } } },
@@ -85,6 +94,7 @@ export const TECHS = [
     on: { every: (S, m, f, v) => { S.fx('bash', m, f); f.energy = Math.max(0, f.energy - v[0]); S.interrupt(f); S.hurt(m, f, v[1], 'phys', 'break'); } } },
   { id: 'verdict', school: 'chain', r: 3, name: 'Приговор', v: [[35, 20], [20, 12]], d: '+{0}% урона по замедленным и оглушённым. Ваши оглушения дольше на {1}%.', stat: (m, v) => { m.stunPct += v[1]; },
     out: (m, f, v) => (f.stunT > 0 || f.slowT > 0 ? v[0] : 0) },
+  ...DISCIPLINE, ...WILD,
 ];
 export const TECH = Object.fromEntries(TECHS.map(t => [t.id, t]));
 
@@ -102,10 +112,10 @@ export const RELICS = [
   { id: 'horn', name: 'Боевой рог', d: 'Бой начинается с 70 энергии.', stat: m => { m.energy += 70; } },
   { id: 'spikes', name: 'Шипастый наплечник', d: 'Возвращает врагу 16% урона от ударов.', stat: m => { m.thorns += 16; } },
   { id: 'coin', name: 'Счастливая монета', d: '+2 золота каждый раунд.', gold: 2 },
-  { id: 'medal', name: 'Медаль ветерана', d: '+1 ячейка для приёма.', slot: 1 },
+  { id: 'medal', name: 'Медаль ветерана', d: '+1 порыв в начале боя.', stat: m => { m.will += 1; } },
   { id: 'collar', name: 'Ошейник смертника', d: '+28% урона, но здоровья на 10% меньше.', stat: m => { m.outPct += 28; m.hpPct -= 10; } },
   { id: 'cloak', name: 'Плащ беглеца', d: 'Первые 5 с боя вы получаете вдвое меньше урона.', stat: m => { m.cloak = 5; } },
-  { id: 'nail', name: 'Ржавый гвоздь', d: 'Удары накладывают 1 кровотечения и 0,5 яда.', on: { hit: (S, m, f) => { S.bleed(m, f, 1); S.poison(m, f, .5); } } },
+  { id: 'nail', name: 'Ржавый гвоздь', d: 'Удары накладывают 1 кровотечения и 0,5 яда.', on: { hit: (S, m, f) => { S.bleed(m, f, 1, 'nail'); S.poison(m, f, .5, 'nail'); } } },
 ];
 // ступени реликвий: I, II, III. Числа в описании растут вместе с эффектом
 export const TIER = [1, 1.35, 1.7], TIERN = ['', 'II', 'III'];

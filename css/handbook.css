@@ -1,0 +1,92 @@
+#modal .box:has(> .handbook) {
+  width: min(920px, 100%);
+  height: min(820px, 100%);
+  padding-block-start: 16px;
+  scroll-padding-top: 170px;
+}
+.handbook h2 { padding-right: 48px; line-height: 36px; }
+.handbook h2::before { content: '✦'; font: 21px serif; color: var(--gold); margin-right: 10px; }
+.hb-tools {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding: 12px 0 6px;
+  background: #141c23;
+  box-shadow: 0 8px 10px -8px #090e14;
+}
+.handbook nav, .hb-filters, .hb-summary, .hb-head, .hb-bonus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.handbook nav { flex-wrap: wrap; padding-right: 46px; }
+.handbook button, .hb-filters :is(input, select) {
+  min-height: 38px;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--c1);
+  border: 1px solid var(--ln);
+}
+.handbook button { flex: auto; text-align: center; font-weight: 700; }
+.handbook button:hover { background: var(--c2); }
+.handbook button[aria-pressed=true] {
+  color: #20190c;
+  background: linear-gradient(#ffe198, #dfae51);
+}
+.handbook :focus-visible { outline: 2px solid #ade6ff; outline-offset: 1px; }
+.hb-filters { flex-wrap: wrap; margin-top: 10px; }
+.hb-filters input { flex: 1 1 180px; user-select: text; -webkit-user-select: text; }
+.hb-filters input::placeholder { color: var(--mid); }
+.hb-filters select { flex: 1 0 auto; }
+.hb-filters option { background: var(--bg); }
+.hb-summary { justify-content: space-between; font-size: 15px; }
+.hb-summary button { flex: none; color: var(--gold); min-height: 32px; background: none; border: 0; }
+.hb-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr));
+  gap: 10px;
+}
+.hb-list article {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid var(--ln);
+  border-top: 2px solid var(--accent);
+  border-radius: var(--rs);
+  background: var(--c1);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent), var(--c1) 72%);
+  overflow-wrap: anywhere;
+}
+.hb-head { gap: 11px; }
+.hb-head :is(.ic, .pt, svg) { width: 46px; height: 46px; flex: none; }
+.hb-head svg { color: var(--accent); padding: 5px; }
+.box .hb-head h3 { margin: 0; line-height: 1.12; }
+.hb-meta { font-size: 14px; line-height: 1.15; margin-top: 4px; }
+.hb-list b { color: var(--ink); }
+.hb-list strong { font-size: 15px; color: var(--good); }
+.hb-bonus { margin-top: 5px; gap: 9px; }
+.hb-bonus b {
+  flex: 0 0 26px;
+  line-height: 26px;
+  border-radius: 50%;
+  text-align: center;
+  color: var(--gold);
+  background: #10161c;
+}
+@media (max-width: 680px) {
+  .handbook nav { padding-right: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .handbook nav button, .hb-filters select { font-size: 15px; padding-inline: 3px; }
+  .hb-filters input { flex-basis: 100%; }
+  .hb-filters select { flex: 1 1 32%; }
+  .hb-filters select[name=rarity] { flex-basis: 37%; }
+  .hb-filters select[name=level] { flex-basis: 22%; }
+  .hb-list article { padding: 11px; }
+  .hb-tools { position: static; }
+}
+@media (max-height: 520px) {
+  .hb-tools { position: static; }
+  .handbook nav { padding-right: 0; }
+}

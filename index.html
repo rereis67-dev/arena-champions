@@ -7,6 +7,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="preload" href="assets/fonts/philosopher-700-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/schools.css">
+<link rel="stylesheet" href="css/standings.css">
+<link rel="stylesheet" href="css/draft.css?v=duel2">
+<link rel="stylesheet" href="css/handbook.css">
+<link rel="stylesheet" href="css/scout.css">
+<link rel="stylesheet" href="css/economy.css">
+<link rel="stylesheet" href="css/recap.css?v=meter3">
+<link rel="stylesheet" href="css/hero.css?v=meter1">
 </head>
 <body>
 <canvas id="view" aria-label="Арена"></canvas>
@@ -16,20 +24,33 @@
 <div id="ban" role="status"></div>
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
-<section id="load"><div><h1>Арена чемпионов</h1><p id="loadt">Зажигаем руны арены</p><div class="bar"><i id="loadb"></i></div></div></section>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<section id="load"><div><h1>Арена чемпионов</h1><p id="loadt">Зажигаем руны арены</p><div class="bar"><i id="loadb"></i></div>
+<p><a class="b" href="?lite=1" id="lite" hidden>Запустить с простой графикой</a></p></div></section>
+<script>
+  setTimeout(() => {
+    if (!document.querySelector('#load').classList.contains('off')) document.querySelector('#lite').hidden = false;
+  }, 6000);
+</script>
+<script type="importmap">{"imports":{
+  "three":"./lib/three.module.min.js",
+  "./js/sim.js":"./js/sim.js?v=meter1",
+  "./js/data.js":"./js/data.js?v=meter1",
+  "./js/heroes.js":"./js/heroes.js?v=meter1",
+  "./js/discipline.js":"./js/discipline.js?v=meter1",
+  "./js/wild.js":"./js/wild.js?v=meter1"
+}}</script>
 <link rel="modulepreload" href="lib/three.module.min.js">
-<link rel="modulepreload" href="js/stage.js">
+<link rel="modulepreload" href="js/stage.js?v=duel2">
 <link rel="modulepreload" href="js/rig.js">
 <link rel="modulepreload" href="js/arena.js">
 <link rel="modulepreload" href="js/fx.js">
 <link rel="modulepreload" href="js/materials.js">
 <link rel="modulepreload" href="js/cape.js">
-<link rel="modulepreload" href="js/data.js">
-<link rel="modulepreload" href="js/heroes.js">
+<link rel="modulepreload" href="js/data.js?v=meter1">
+<link rel="modulepreload" href="js/heroes.js?v=meter1">
 <link rel="modulepreload" href="js/runes.js">
-<link rel="modulepreload" href="js/match.js">
-<link rel="modulepreload" href="js/sim.js">
+<link rel="modulepreload" href="js/match.js?v=duel2">
+<link rel="modulepreload" href="js/sim.js?v=meter1">
 <link rel="modulepreload" href="js/meta.js">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="preload" as="image" href="assets/tex/ground.webp" crossorigin>
@@ -53,6 +74,6 @@
 <link rel="preload" as="fetch" href="assets/m/p_crystal.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/m/p_anr.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/m/p_and.json" crossorigin>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=meter3" onerror="document.getElementById('loadt').textContent='Не удалось загрузить файлы игры. Обновите страницу.'"></script>
 </body>
 </html>

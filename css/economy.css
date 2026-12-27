@@ -1,0 +1,27 @@
+.economy {
+  clear: both;
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 15px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.box .economy h3 { margin: 6px 0 0; }
+.economy .bar.xp { height: 18px; color: white; }
+.eco-steps { display: flex; gap: 4px; margin-top: 4px; }
+.eco-steps span {
+  flex: 1;
+  text-align: center;
+  padding: 4px 0;
+  background: var(--c1);
+  border-bottom: 2px solid var(--c2);
+  border-radius: 6px;
+}
+.eco-steps .earned { color: var(--gold); background: #f0c66519; border-color: currentColor; }
+.eco-plan { padding: 8px 12px; background: var(--c1); border-radius: var(--rs); }
+.economy table { border-collapse: collapse; text-align: right; }
+.economy th, .economy td { padding: 4px; border-bottom: 1px solid var(--ln); }
+.economy th:first-child { text-align: left; }
+.economy td { color: var(--ink); }
+.economy td:nth-child(3) { background: var(--c1); font-weight: 700; }

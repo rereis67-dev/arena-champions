@@ -1,0 +1,21 @@
+.scout-stats {
+  width: 100%;
+  margin: 8px 0 12px;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.scout-stats :is(th, td) { padding: 4px 6px; border-bottom: 1px solid var(--ln); }
+.scout-stats th:first-child { text-align: left; }
+.scout-stats tbody th { font-weight: 400; color: var(--mid); }
+.scout-stats thead { background: var(--c1); color: var(--gold); }
+.scout-stats .ahead { color: var(--good); }
+.scout-stats .behind { color: var(--bad); }
+.scout-school { margin: 6px 0; padding: 9px 12px; background: var(--c1); border-radius: var(--rs); }
+.scout-school { border-left: 4px solid; }
+.scout-school p:first-child { color: var(--ink); }
+@media (max-width: 380px) {
+  .scout-stats { font-size: 14px; }
+  .scout-stats :is(th, td) { padding-inline: 2px; }
+}

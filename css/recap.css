@@ -1,0 +1,192 @@
+.recap {
+  --ally: #99e4ac;
+  --rival: #ff9b85;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.recap-heading, .recap-name, .recap-total, .recap-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recap-heading, .recap-total { justify-content: space-between; }
+.recap-heading span { color: var(--gold); font-weight: 700; }
+.recap-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 4vw, 26px);
+}
+.recap-side { --accent: var(--ally); overflow-wrap: anywhere; }
+.recap-side + .recap-side { --accent: var(--rival); }
+.recap-name .pt {
+  width: 42px;
+  height: 46px;
+  flex: none;
+  border: 1px solid var(--accent);
+}
+.recap-name small {
+  display: block;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.recap-name b { font: 700 20px/1.1 var(--hd); color: var(--ink); }
+.recap-total { margin: 8px 0 4px; align-items: baseline; }
+.recap-total strong { color: var(--accent); font-size: 28px; line-height: 1; }
+.recap-meter { height: 5px; background: var(--c2); border-radius: 8px; }
+.recap-total + .recap-meter { height: 9px; }
+.recap-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0003, transparent), var(--accent);
+}
+.recap-stats {
+  margin-top: 12px;
+  padding: 6px 0;
+  border-block: 1px solid var(--ln);
+}
+.recap-stat {
+  display: grid;
+  grid-template-columns: 1fr 38% 1fr;
+  padding: 3px 0;
+  text-align: center;
+}
+.recap-stat b:first-child { color: var(--ally); text-align: left; }
+.recap-stat b:last-child { color: var(--rival); text-align: right; }
+.box .recap h3 { margin: 14px 0 8px; }
+.recap-source { margin-bottom: 4px; color: var(--ink); }
+.source-label { display:flex; align-items:center; gap:5px; min-width:0 }
+.source-label > i { display:flex; flex:none; color:var(--gold) }
+.source-label > i > :is(.ic,.pt,svg) { width:19px; height:19px; border-radius:4px }
+.source-label > span { min-width:0 }
+.recap-meter + .recap-source { margin-top: 10px; }
+.recap-source b { margin-left: auto; flex: none; }
+.recap-source small { flex: 0 0 3em; color: var(--accent); text-align: right; }
+.recap-note { margin: 12px 0; font-size: 14px; }
+.recap .end {
+  position: sticky;
+  bottom: 0;
+  background: #141c23;
+  box-shadow: 0 -6px 10px #141c23;
+  margin-top: 12px;
+  padding-top: 6px;
+}
+.recap .go { min-width: 156px; }
+@media (max-width: 480px) {
+  .recap { font-size: 15px; }
+  .recap-name .pt { width: 31px; height: 36px; }
+  .recap-name b { font-size: 17px; }
+  .recap-source { display: grid; grid-template-columns: auto 1fr; gap: 2px; }
+  .recap-source > span { grid-column: 1 / -1; }
+  .recap-source small { font-size: 14px; }
+}
+
+.damage-panel {
+  --accent: #99e4ac;
+  position: fixed;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 150px;
+  width: 202px;
+  padding: 7px 9px;
+  background: #0c141cef;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.damage-prev { display: none; }
+@media (min-width: 1181px) and (min-height: 800px) {
+  .damage-prev {
+    display: flex;
+    right: 14px;
+    bottom: 214px;
+    max-height: 150px;
+  }
+}
+.damage-live {
+  right: calc(18px + var(--sr));
+  bottom: calc(88px + var(--sb));
+  width: clamp(230px,22vw,320px);
+}
+.damage-panel header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 3px;
+}
+.meter-trigger {
+  overflow: hidden;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 25px 5px 8px;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+  text-overflow: ellipsis;
+  border: 1px solid #f0c66545;
+  border-radius: 7px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23f0c665' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 8px center / 11px 7px no-repeat,
+    linear-gradient(#ffffff0c, transparent) #18232d;
+  box-shadow: inset 0 1px #ffffff0a;
+}
+.meter-trigger:hover, .meter-trigger:has(+ :popover-open) { border-color:#f0c66588; background-color:#212f3b }
+.meter-menu {
+  position:fixed; inset:auto; margin:0; padding:5px;
+  max-width:calc(100vw - 12px); max-height:calc(100dvh - 12px);
+  border:1px solid #ba9859; border-radius:10px;
+  background:linear-gradient(145deg,#1d2c37,#0c141c);
+  box-shadow:0 10px 28px #000a,inset 0 1px #ffffff15;
+  font:700 15px/1.2 "Alegreya Sans",sans-serif;
+  color:var(--ink); pointer-events:auto;
+}
+.meter-menu button {
+  display:flex; width:100%; align-items:center; gap:8px;
+  padding:8px; border-radius:6px; cursor:default;
+}
+.meter-menu svg { width:17px; height:17px; flex:none; color:#ffad8e }
+.meter-menu button:nth-child(even) svg { color:#99e4ac }
+.meter-menu button:hover { background:#ffffff10 }
+.meter-menu button:focus-visible { outline-offset:-2px }
+.meter-menu button[aria-pressed=true] { background:#f0c66520; color:var(--gold) }
+.meter-menu button[aria-pressed=true]::after {
+  content:""; width:5px; height:9px; margin:0 4px 3px auto;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.meter-list { overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; color:var(--mid) }
+.damage-panel .recap-source {
+  display: flex;
+  gap: 4px;
+  background: linear-gradient(90deg, #83dbac38 var(--share), #ffffff08 var(--share));
+  border-radius: 4px;
+  padding: 0 4px;
+  margin: 0;
+}
+.damage-line + .damage-line { margin-top: 2px; }
+.damage-panel .source-label > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.damage-panel .recap-source small { font-size: 13px; flex-basis: 2.6em; }
+@media (max-width: 820px), (max-height: 519px) {
+  .damage-live {
+    width: min(204px, 60vw);
+    padding: 5px;
+    right: calc(8px + var(--sr));
+    font-size: 13px;
+    line-height: 17px;
+  }
+}
+@media (max-height: 519px) {
+  .damage-live { bottom: calc(10px + var(--sb)); }
+}

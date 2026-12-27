@@ -51,9 +51,18 @@ export const QUALITY = { high: { px: 2.6, dpr: 2, msaa: 4, shadow: 2048, trees: 
 export const PROPS = ['p_tree1', 'p_tree2', 'p_dtree', 'p_rock', 'p_pillar', 'p_wall', 'p_crystal', 'p_anr', 'p_and'];
 export class Stage {
   constructor(canvas, quality) {
-    this.q = { ...QUALITY[quality] }; this.quality = quality; setShells(this.q.shells); const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x24404c, .0135); this.cam = new THREE.PerspectiveCamera(32, 1, .3, 120); this.post = new Post(r, this.q); this.phone = matchMedia('(pointer:coarse)').matches; this.post.sharp = this.phone || quality === 'mid' ? .55 : 0; this.min = this.phone ? 25 : 19.5; this.low = this.phone ? .7 : .55; this.units = [null, null]; this.pets = [null, null]; this.dprK = 1; this.base = 1; this.shake = 0; this.cin = this.cinT = this.hs = 0; this.on = {}; this.mode = 'idle'; this.ct = { a: 0, d: 6, h: 1.4, y: 1.1, x: 0, z: 0 }; this.cc = { ...this.ct }; this.ang = 0; this.pad = { b: 0, r: 0, t: 0, l: 0 }; this.slow = 1; this.ft = 16;
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    this.phone = matchMedia('(pointer:coarse)').matches;
+    if (!quality) {
+      const gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+      this.software = info && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+      quality = this.software ? 'low' : this.phone ? 'mid' : 'high';
+    }
+    this.q = { ...QUALITY[quality] }; this.quality = quality; setShells(this.q.shells);
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x24404c, .0135); this.cam = new THREE.PerspectiveCamera(32, 1, .3, 120); this.post = new Post(r, this.q); this.post.sharp = this.phone || quality === 'mid' ? .55 : 0; this.min = this.phone ? 25 : 19.5; this.low = this.phone ? .7 : .55; this.units = [null, null]; this.pets = [null, null]; this.dprK = 1; this.base = 1; this.shake = 0; this.cin = this.cinT = this.hs = 0; this.on = {}; this.mode = 'idle'; this.ct = { a: 0, d: 6, h: 1.4, y: 1.1, x: 0, z: 0 }; this.cc = { ...this.ct }; this.ang = 0; this.pad = { b: 0, r: 0, t: 0, l: 0 }; this.slow = 1; this.ft = 16;
   }
   async init(onStep) {
+    if (this.software) this.dprK = this.low;
     const P = {}; await Promise.all([loadTextures(BASE, onStep, 8), ...PROPS.map(n => loadModel(BASE, n).then(m => { P[n] = m; onStep?.(); }))]);
     const s = this.scene, pm = new THREE.PMREMGenerator(this.r), es = new THREE.Scene(); es.add(skyMesh()); const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 30).rotateX(-Math.PI / 2).translate(0, -.8, -15), new THREE.MeshBasicMaterial({ color: 0x26371a })), f2 = new THREE.Mesh(new THREE.PlaneGeometry(60, 30).rotateX(-Math.PI / 2).translate(0, -.8, 15), new THREE.MeshBasicMaterial({ color: 0x2a1512 })), key = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6.2, 4.8) })); key.position.copy(SUN).multiplyScalar(26); es.add(fl, f2, key); s.environment = pm.fromScene(es, .02, .1, 100).texture; s.environmentIntensity = 1.25; s.add(skyMesh());
     const sun = this.sun = new THREE.DirectionalLight(0xfff0d2, 3.7); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.q.shadow); const c = sun.shadow.camera; c.left = c.bottom = -5.2; c.right = c.top = 5.2; c.near = 1; c.far = 40; sun.shadow.bias = -.0010; sun.shadow.normalBias = .006; sun.shadow.radius = this.q.shadow / 1024 * 1.35; s.add(sun, sun.target); const rim = this.rim = new THREE.DirectionalLight(0x7fd8ff, 1.5); rim.position.set(7, 5, -6); s.add(rim); const rd = new THREE.DirectionalLight(0xff9464, .55); rd.position.set(6, 4, 8); s.add(rd);
@@ -80,7 +89,64 @@ export class Stage {
   // --- показ бойца (выбор героя, подготовка)
   show(mode) { this.fx?.dropLinks(); if (this.mode !== mode && (this.mode === 'fight' || !this.mode)) this.snap = true; this.mode = mode; this.fight = null; this.mul(1); this.clear(1); this.pets.forEach((p, i) => { p?.dispose(); this.pets[i] = null; }); if (this.units[0]) { const u = this.units[0]; u.lod(this.quality === 'low' || Rig.lite && !this.phone ? 1 : 0); clearStatus(u); u.dead = 0; u.win = 0; u.act = null; u.stun = 0; u.calm = true; u.uni.uBlood.value = 0; } this.place(0, 0, 0, -.62); this.arena.mood = .12; }
   // --- бой
-  async begin(fight) { this.snap = true; this.ang = 0; this.phi = 0; this.pr = 0; this.pT = 1.5; this.cin = 0; this.cinT = 0; this.cinAt = -9; this.hs = 0; this.thr = 0; this.fx.dropLinks(); for (const u of this.units) if (u) { u.lod(1); clearStatus(u); u.iceT = u.stoneT = u.downV = u.whirl = 0; u.jump = null; u.pos.y = 0; u.dead = 0; u.win = 0; } this.fight = fight; this.mode = 'fight'; this.mul(this.quality === 'low' ? .9 : .8); this.over = 0; this.acc = 0; this.slow = 1; this.shots = []; const [a, b] = fight.f; this.place(0, a.x, a.y, 0); this.place(1, b.x, b.y, Math.PI); this.arena.mood = .45; this.arena.cheer(.6); for (const u of this.units) if (u) u.calm = false; this.prev = fight.f.map(f => [f.x, f.y]); this.now = fight.f.map(f => [f.x, f.y]); for (let i = 0; i < 2; i++) if (fight.f[i].wolf) { const m = await loadModel(BASE, 'wolf'); const p = this.pets[i] = new Beast(m, this.scene, 'wolf'); const w = fight.f[i].wolf; p.pos.set(w.x, 0, w.y); p.yaw = i ? Math.PI : 0; p.lod(1); } this.ang = this.cc.a = 1.35; this.cc.d = 11; }
+  async prepareDuel(fight) {
+    const ids = fight.f.map(f => f.base.beast || f.base.id);
+    if (fight.f.some(f => f.wolf)) ids.push('wolf');
+    const models = await Promise.all(ids.map(id => loadModel(BASE, id)));
+    // Пока бой не выбран, его бойцы и плащи не участвуют в отрисовке.
+    const root = new THREE.Group();
+    const units = fight.f.map(({ base }, i) => {
+      const u = base.beast ? new Beast(models[i], root, ids[i]) : new Human(models[i], root, ids[i], base.style);
+      u.key = i + ':' + ids[i];
+      u.sw = u.off = u.rec = u.rq2 = u.lung = 0;
+      u.lod(1);
+      return u;
+    });
+    const pets = fight.f.map(f => f.wolf ? new Beast(models[2], root, 'wolf') : null);
+    try { await this.ready(root); } catch { /* Первый кадр скомпилирует материалы без прогрева. */ }
+    return { root, units, pets };
+  }
+  releaseDuel(view) {
+    if (!view || view === this.activeDuel) return;
+    for (const u of [...view.units, ...view.pets]) u?.dispose();
+  }
+  finishDuels() {
+    if (!this.activeDuel) return;
+    const { root } = this.activeDuel;
+    if (root.children.length) this.scene.add(...root.children.slice());
+    root.removeFromParent();
+    this.activeDuel = null;
+  }
+  begin(fight, view = { root: new THREE.Group(), units: [], pets: [] }) {
+    if (this.activeDuel) this.activeDuel.root.removeFromParent();
+    else {
+      this.tk0 = this.tk1 = null;
+      this.clear(0); this.clear(1);
+      this.acc = 0;
+    }
+    this.activeDuel = view;
+    this.scene.add(view.root);
+    this.units = view.units;
+    this.pets = view.pets;
+    this.snap = true; this.ang = 0; this.phi = 0; this.pr = 0; this.pT = 1.5; this.cin = 0; this.cinT = 0; this.cinAt = -9;
+    this.hs = 0; this.thr = 0; this.fx.dropLinks();
+    for (const u of this.units) {
+      clearStatus(u);
+      u.iceT = u.stoneT = u.downV = u.whirl = u.stun = u.spin = 0;
+      u.act = u.tw = u.jump = null; u.pos.y = 0; u.dead = 0; u.win = 0; u.calm = false;
+    }
+    this.fight = fight; this.mode = 'fight'; this.mul(this.quality === 'low' ? .9 : .8); this.over = 0; this.slow = 1; this.shots = [];
+    const [a, b] = fight.f;
+    this.place(0, a.x, a.y, 0); this.place(1, b.x, b.y, Math.PI);
+    this.arena.mood = .45; this.arena.cheer(.6);
+    this.prev = fight.f.map(f => [f.x, f.y]); this.now = fight.f.map(f => [f.x, f.y]);
+    this.pets.forEach((p, i) => {
+      if (!p) return;
+      const w = fight.f[i].wolf;
+      p.pos.set(w.x, 0, w.y); p.yaw = i ? Math.PI : 0; p.lod(1);
+    });
+    this.ang = this.cc.a = 1.35; this.cc.d = 11;
+  }
   center(i, y = 1.25) { const u = this.units[i]; if (!u) return new V(); if (u instanceof Human) return u.world('chest', new V(), new V(0, y - 1.32, .06)); return u.world('chest', new V(), new V(0, .05, .1)); }
   play(evs) { for (const e of evs) this.event(e); }
   head(i, up = .42) { const u = this.units[i]; return u ? u.world('head', new V(), new V(0, up, 0)) : new V(); }
@@ -193,7 +259,14 @@ export class Stage {
     const dt = Math.min(raw, .05), { units: U, fx } = this; this.slow += (1 - this.slow) * Math.min(1, dt * (this.over ? .55 : 3)); if (this.thr > 0) { this.thr -= dt; this.slow = Math.min(this.slow, .3 / (this.speed || 1)); } let sd = dt * this.slow; const F = this.fight; if (this.hs > 0) { this.hs -= dt; if ((this.speed || 1) === 1) sd *= .06; } this.cinT -= dt; this.cin += ((this.cinT > 0 && this.mode === 'fight' ? 1 : 0) - this.cin) * Math.min(1, dt * (this.cinT > 0 ? 9 : 5)); this.post.fin.uniforms.cin.value = this.cin;
     if (this.mode === 'fight' && F) {
       const sp = this.over ? 1 : this.speed || 1; sd *= sp; this.acc += sd; let guard = 0;
-      while (this.acc >= .05 && guard++ < 12) { this.acc -= .05; this.prev = this.now; if (!F.over) { F.step(); } const ev = F.ev; F.ev = []; this.now = F.f.map(f => [f.x, f.y]); this.play(ev); }
+      while (this.acc >= .05 && guard++ < 12) {
+        this.acc -= .05; this.prev = this.now;
+        if (!F.over) F.step();
+        const ev = F.ev; F.ev = [];
+        this.now = F.f.map(f => [f.x, f.y]);
+        if (U.length) this.play(ev);
+        else if (F.over && !this.over) this.over = .001;
+      }
       this.shots = this.shots.filter(([t, who, kind, tm]) => { if (F.over) return false; if (F.time < t) return true; const u = U[who], a = kind === 'ice' ? u.along('R', 1.05) : kind === 'arrow' ? u.along('L', 0) : u.along(u.sw % 2 ? 'R' : 'L', 0, .1); if (F.f[who].swing) { fx.shot(a, this.center(1 - who, 1.3), kind, hue(u.id), tm / sp + .02); this.on.sound?.({ ice: 'ice2', arrow: 'bow', spark: 'zap', soul: 'dark', fire: 'fire' }[kind]); } return false; });
       // кружение: рисунок боя медленно поворачивается, бойцы переступают вокруг друг друга
       if (U[0] && U[1]) { const D = Math.hypot(this.now[0][0] - this.now[1][0], this.now[0][1] - this.now[1][1]), free = !this.over && F.f.every(f => f.stunT <= 0 && f.downT <= 0 && !f.dash) && !(this.cinT > 0); if ((this.pT -= sd) < 0) { this.pT = .9 + Math.random() * 1.5; this.pd = Math.random() < .28 ? 0 : (this.pd || 1) * (Math.random() < .3 ? -1 : 1); if (!this.pd && Math.random() < .5) this.pd = 1; } const to = free ? (this.pd || 0) * clamp(1.5 / Math.max(1.6, D), .16, .62) : 0; this.pr += (to - this.pr) * Math.min(1, sd * 5); this.phi += this.pr * sd; }
@@ -236,7 +309,15 @@ export class Stage {
     } else if (this.ok > 3) { this.was = null; if (this.ok > (this.back || 20) && this.dprK < 1 && this.mode !== 'fight') set(Math.min(1, this.dprK * 1.12)); }
   }
   // шейдеры новых бойцов собираются в фоне, до выхода на арену
-  async ready(ms = 1500) { const r = this.r; let P; r.setRenderTarget(this.post.main); try { P = r.compileAsync(this.scene, this.cam); } catch { } r.setRenderTarget(null); await Promise.race([P, new Promise(f => setTimeout(f, ms))]).catch(() => { }); }
+  async ready(root) {
+    // Временные эффекты сцены могут исчезнуть, пока compileAsync опрашивает программы.
+    const r = this.r;
+    r.setRenderTarget(this.post.main);
+    let compilation;
+    try { compilation = r.compileAsync(root, this.cam, this.scene); }
+    finally { r.setRenderTarget(null); }
+    await compilation;
+  }
   // частота экрана: замер до начала рисования
   async hz() { const t = []; await new Promise(r => { let l = 0; const f = q => { if (l) t.push(q - l); l = q; t.length < 24 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); setTimeout(r, 1500); }); if (t.length > 10) { t.sort((a, b) => a - b); this.lim = Math.min(42, Math.max(this.min, t[t.length >> 1] * 1.17)); } }
   lite() { Rig.lite = true; this.fx.q = { ...this.fx.q, fx: Math.min(this.fx.q.fx, .5) }; for (const u of [...this.units, ...this.pets]) { u?.meshes?.forEach(m => { if (m.shell % 2) m.visible = false; }); if (!this.phone || this.mode === 'fight') u?.lod?.(1); } }

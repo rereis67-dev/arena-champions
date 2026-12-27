@@ -1,5 +1,5 @@
 // Боевая симуляция. Не знает ничего о графике: только состояние и поток событий.
-import { TECH, FIGHTER, FOES, RELIC, SCHOOLS, TIER, techVals } from './data.js';
+import { TECH, FIGHTER, FOES, RELIC, RARITY, SCHOOLS, TIER, techVals } from './data.js';
 import { ORDERS, WILL_MAX, WILL_RATE } from './meta.js';
 
 export function rng(seed) {
@@ -7,12 +7,44 @@ export function rng(seed) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 export function schoolCounts(techs) { const n = {}; for (const id in techs) n[TECH[id].school] = (n[TECH[id].school] || 0) + 1; return n; }
-export function schoolTier(school, n) { const a = SCHOOLS[school].at; return n >= a[2] ? 3 : n >= a[1] ? 2 : n >= a[0] ? 1 : 0; }
+export function schoolTier(school, points) { return SCHOOLS[school].at.filter(at => points >= at).length; }
+// В старых сохранениях известны только уровни оставшихся приёмов.
+export function pointsFromLevels(techs) {
+  const points = {};
+  for (const [id, level] of Object.entries(techs)) {
+    const t = TECH[id];
+    points[t.school] = (points[t.school] || 0) + level * RARITY[t.r].points;
+  }
+  return points;
+}
 
-// Натиск бьёт Расчёт, Расчёт бьёт Оборону, Оборона бьёт Натиск: перевес даёт прибавку урона на весь бой
-export const EDGE = 12, beats = (a, b) => (a === 1 && b === 3) || (a === 3 && b === 2) || (a === 2 && b === 1);
 export const DT = 1 / 20;
 export const HEAT_AT = 26; // с этой секунды песок «раскаляется» и бой быстро заканчивается
+
+function credit(totals, source, amount, weights) {
+  if (!(amount > 0)) return;
+  if (weights) {
+    let sum = 0;
+    for (const key in weights) sum += weights[key];
+    if (sum > 0) {
+      for (const key in weights) credit(totals, key, amount * weights[key] / sum);
+      return;
+    }
+  }
+  totals[source] = (totals[source] || 0) + amount;
+}
+
+// Ослабление и очищение меняют общий запас. Перед добавлением приводим доли к нему.
+function addStacks(f, field, cap, n, source) {
+  if (f.spinT > 0) return;
+  const before = f[field];
+  f[field] = Math.min(cap, before + n);
+  const parts = f.stacks[field] ??= {};
+  let sum = 0;
+  for (const key in parts) sum += parts[key];
+  if (sum) for (const key in parts) parts[key] *= before / sum;
+  credit(parts, source, f[field] - before);
+}
 
 // build: { fighter | foe, techs: {id: level}, relics: [], round }
 export function makeFighter(build, side) {
@@ -23,19 +55,36 @@ export function makeFighter(build, side) {
     reach: base.reach, speed: base.speed, atkPct: 0, hpPct: 0, asPct: 0, crit: 5, critMul: 170, dodge: 0, block: 0, leech: 0, regen: 0, regenPct: 0, powerPct: 0,
     energy: 0, energyPct: 0, pen: 0, thorns: 0, dotRes: 0, magRes: 0, tenacity: 0, boltPct: 0, startShield: 0, antiBlock: 0, stunPct: 0, outPct: 0, cloak: 0,
     shieldS: 0, bleed: 0, bleedT: 0, burnS: 0, poisonS: 0, slowV: 0, slowT: 0, stunT: 0, blind: 0, chillS: 0, chillT: 0, frozenT: 0, stoneT: 0, silT: 0, spinT: 0, spinN: 0, invT: 0, downT: 0, rootT: 0, windT: 0, dash: null, wardS: 0, wardMax: 0, stack: 0, k: { ...base.k },
-    tac: build.tac | 0, awake: build.awake ? 1 : 0, stormN: 0, x: 0, y: side ? 5.2 : -5.2, cd: .3, swing: null, dead: false, techs: [], tiers: {}, wolf: null, dealt: {}, healed: 0, combo: 0,
+    awake: build.awake ? 1 : 0, stormN: 0, x: 0, y: side ? 5.2 : -5.2, cd: .3, swing: null, dead: false, techs: [], tiers: {}, wolf: null, dealt: {}, healed: 0, combo: 0,
+    healing: {}, damageTotal: 0, stacks: {}, leechSources: {}, regenSources: {}, regenPctSources: {},
     will: 1 + (build.will || 0), willK: build.env === 'crowd' ? 2 : 1, guardT: 0, furyT: 0, ai: build.ai ?? .4, aura: build.aura || build.awake ? 1 : 0,
   };
   const techs = build.techs || base.techs || {};
-  const n = schoolCounts(techs);
+  const n = build.schoolPoints ?? pointsFromLevels(techs);
   for (const s in n) m.tiers[s] = schoolTier(s, n[s]);
   const bonus = s => (m.tiers[s] ? SCHOOLS[s].bonus[m.tiers[s] - 1] : 0);
-  for (const id in techs) { const t = TECH[id], v = techVals(t, techs[id]); m.techs.push({ t, v, mem: {}, next: t.every ? (t.first ?? t.every * .6) : 0 }); t.stat?.(m, v); }
-  const own = { t: base, v: [], mem: {} }; base.stat?.(m); m.techs.push(own);
-  for (const id of build.relics || []) { const t = RELIC[id], k = TIER[build.rt?.[id] || 0]; if (t.stat) { const w = k > 1 ? { ...m } : 0; t.stat(m); if (w) for (const q in w) if (typeof w[q] === 'number' && m[q] !== w[q]) m[q] = w[q] + (m[q] - w[q]) * k; } m.techs.push({ t, v: [], mem: {} }); }
+  function apply(source, stat, values, tier = 1) {
+    if (!stat) return;
+    const { leech, regen, regenPct } = m, before = tier > 1 && { ...m };
+    stat(m, values);
+    if (before) for (const q in before) if (typeof before[q] === 'number' && m[q] !== before[q]) m[q] = before[q] + (m[q] - before[q]) * tier;
+    credit(m.leechSources, source, m.leech - leech);
+    credit(m.regenSources, source, m.regen - regen);
+    credit(m.regenPctSources, source, m.regenPct - regenPct);
+  }
+  for (const id in techs) { const t = TECH[id], v = techVals(t, techs[id]); m.techs.push({ t, v, mem: {}, next: t.every ? (t.first ?? t.every * .6) : 0 }); apply(id, t.stat, v); }
+  apply('ability1', base.stat);
+  m.techs.push({ t: base, v: [], mem: {} });
+  for (const id of build.relics || []) {
+    const t = RELIC[id];
+    apply(id, t.stat, undefined, TIER[build.rt?.[id] || 0]);
+    m.techs.push({ t, v: [], mem: {} });
+  }
   if (build.buff) { m.outPct += build.buff.out || 0; m.startShield += build.buff.shield || 0; }
-  (build.talents || []).forEach((c, i) => { if (c != null) base.tal?.[i]?.[c].f(m); });
-  if (build.awake) base.aw?.f(m); if (m.tac === 3) m.energy += 35; if (build.env === 'mana') m.energy += 50; if (build.env === 'moon') m.leech += 15;
+  (build.talents || []).forEach((c, i) => { if (c != null) apply(`tal${i}${c}`, base.tal?.[i]?.[c]?.f); });
+  if (build.awake) apply('awake', base.aw?.f);
+  if (build.env === 'mana') m.energy += 50;
+  if (build.env === 'moon') { m.leech += 15; m.leechSources.moon = 15; }
   if (build.land === 'giants') m.hpPct += 30; if (build.land === 'spring') m.energyPct += 25;
   m.dodge = Math.min(60, m.dodge + bonus('shadow') + (build.env === 'mist' ? 14 : 0)); m.crit += bonus('shadow');
   m.block = Math.min(60, m.block);
@@ -63,9 +112,9 @@ export class Fight {
   schoolMul(m, s) { return 1 + m.bonus(s) / 100; }
   call(ev, m, f, c) { let out = false; if (m.silT > 0 && ev !== 'start' && ev !== 'lethal') return out; for (const k of m.techs) { const h = k.t.on && k.t.on[ev]; if (h && h(this, m, f, k.v, k.mem, c)) { out = true; if (ev === 'lethal') return out; } } return out; }
 
-  bleed(m, f, n) { if (f.spinT > 0) return; f.bleed = Math.min(60, f.bleed + n); f.bleedT = 4; }
-  burn(m, f, n) { if (f.spinT > 0) return; f.burnS = Math.min(120, f.burnS + n); }
-  poison(m, f, n) { if (f.spinT > 0) return; f.poisonS = Math.min(150, f.poisonS + n); }
+  bleed(m, f, n, src = 'bleed') { addStacks(f, 'bleed', 60, n, src); if (f.spinT <= 0) f.bleedT = 4; }
+  burn(m, f, n, src = 'burn') { addStacks(f, 'burnS', 120, n, src); }
+  poison(m, f, n, src = 'poison') { addStacks(f, 'poisonS', 150, n, src); }
   slow(m, f, v, t) { if (f.spinT > 0) return; t *= 1 - f.tenacity / 100; f.slowV = Math.max(f.slowT > 0 ? f.slowV : 0, v); f.slowT = Math.max(f.slowT, t); }
   stun(m, f, t, kind) {
     if (f.dead || f.spinT > 0 || f.invT > 0) return 0;
@@ -99,13 +148,21 @@ export class Fight {
   }
   blink(m, f) { // из тени за спину: удар всегда критический
     const d = this.dist() || 1, nx = (f.x - m.x) / d, ny = (f.y - m.y) / d; let x = f.x + nx * 1.7, y = f.y + ny * 1.7; if (Math.hypot(x, y) > 9) { x = f.x - nx * 1.7; y = f.y - ny * 1.7; }
-    this.emit('blink', { who: m.side, x0: m.x, y0: m.y }); m.swing = null; m.dash = null; m.x = x; m.y = y; m.invT = Math.max(m.invT, m.k.inv); const c = m.crit; m.crit = 100; this.strike(m, f, m.k.mul, 'attack'); m.crit = c; m.cd = Math.max(m.cd || 0, .25);
+    this.emit('blink', { who: m.side, x0: m.x, y0: m.y }); m.swing = null; m.dash = null; m.x = x; m.y = y; m.invT = Math.max(m.invT, m.k.inv); const c = m.crit; m.crit = 100; this.strike(m, f, m.k.mul, 'ability0'); m.crit = c; m.cd = Math.max(m.cd || 0, .25);
   }
   interrupt(f) { if (f.swing) { f.swing = null; f.cd = Math.max(f.cd, .25); this.emit('interrupt', { who: f.side }); } }
   shield(m, n) { m.shieldS = Math.min(m.max, m.shieldS + n); this.emit('shield', { who: m.side }); }
   heal(m, n, src) {
     if (m.dead) return; n *= Math.max(.4, 1 - m.poisonS * .012); if (this.time > this.heat) n *= .4;
-    const h = Math.min(n, m.max - m.hp); m.hp += h; m.healed += h; if (h > m.max * .02) this.emit('heal', { who: m.side, n: h });
+    const h = Math.min(n, m.max - m.hp);
+    if (h <= 0) return;
+    m.hp += h; m.healed += h;
+    if (src === 'regen') {
+      const weights = { ...m.regenSources };
+      for (const key in m.regenPctSources) credit(weights, key, m.max * m.regenPctSources[key] / 100);
+      credit(m.healing, src, h, weights);
+    } else credit(m.healing, src, h, src === 'leech' ? m.leechSources : null);
+    if (h > m.max * .02) this.emit('heal', { who: m.side, n: h });
   }
   wolf(m, pct) { const s = m.side ? 1 : -1; m.wolf = { pct, cd: 1 + this.rand(), x: 1.8 * s, y: 6 * s, bite: 0 }; }
   bolt(m, f, base, src, echo) {
@@ -120,11 +177,14 @@ export class Fight {
     if (type === 'phys') { const a = f.armor * (1 - m.pen / 100); n *= 60 / (60 + Math.max(0, a)); }
     else if (type === 'magic') n *= 60 / (60 + Math.max(0, f.armor) * .4) * (1 - f.magRes / 100);
     else if (type === 'dot' && src !== 'heat') n *= (1 - f.dotRes / 100) * (src === 'burn' ? 1 - f.magRes / 100 : 1);
-    n *= 1 - f.weaken / 100; if (beats(m.tac, f.tac)) n *= 1 + EDGE / 100; if (src === 'ult') { if (m.tac === 3) n *= 1.3; } else if (f.tac === 2 && this.time < 9 && src !== 'heat') n *= .74;
+    n *= 1 - f.weaken / 100;
     if (f.cloak > this.time) n *= .5; if (f.guardT > 0 && (type === 'phys' || type === 'magic')) n *= .45;
     let left = n; if (f.wardS > 0 && type !== 'pure' && src !== 'heat') { const w = Math.min(f.wardS, left * f.k.abs / 100); f.wardS -= w; left -= w; }
     if (f.shieldS > 0) { const s = Math.min(f.shieldS, left); f.shieldS -= s; left -= s; }
-    f.hp -= left; m.dealt[src] = (m.dealt[src] || 0) + n;
+    f.hp -= left;
+    m.damageTotal += n;
+    const stacks = src === 'poison' ? f.stacks.poisonS : src === 'burn' ? f.stacks.burnS : src === 'bleed' ? f.stacks.bleed : null;
+    credit(m.dealt, src, n, stacks);
     if (type !== 'dot' || o.show) this.emit('dmg', { who: m.side, on: f.side, n, type, crit: o.crit, src, block: o.block });
     if (f.hp <= 0) this.die(f, m);
     return n;
@@ -154,7 +214,7 @@ export class Fight {
   haste(m, f) {
     let h = m.asPct; for (const k of m.techs) if (k.t.haste) h += k.t.haste(m, f, k.v, k.mem);
     for (const k of f.techs) if (k.t.foeHaste) h += k.t.foeHaste(f, m, k.v, k.mem);
-    if (m.slowT > 0) h -= m.slowV; if (m.tac === 1 && this.time < 8) h += 25; if (m.furyT > 0) h += 45;
+    if (m.slowT > 0) h -= m.slowV; if (m.furyT > 0) h += 45;
     return Math.max(.35, Math.min(3, 1 + h / 100));
   }
   step() {
@@ -195,7 +255,7 @@ export class Fight {
     if (this.over) return;
     if (m.spinT > 0) { // вихрь: идёт за врагом и режет всё вокруг
       m.spinT -= DT; m.moving = 1; if (dist > 1.5) { const k = m.speed * 1.1 * DT / dist; m.x += dx * k; m.y += dy * k; }
-      if ((m.spinN += DT) >= .25) { m.spinN -= .25; if (dist < 3.2) { this.emit('hit', { who: m.side, on: f.side, src: 'spin' }); const d = this.hurt(m, f, m.atk * m.k.mul, 'phys', 'spin'); if (m.leech) this.heal(m, d * m.leech / 100, 'leech'); } if (m.k.heal) this.heal(m, m.max * m.k.heal / 100, 'spin'); }
+      if ((m.spinN += DT) >= .25) { m.spinN -= .25; if (dist < 3.2) { this.emit('hit', { who: m.side, on: f.side, src: 'spin' }); const d = this.hurt(m, f, m.atk * m.k.mul, 'phys', 'spin'); if (m.leech) this.heal(m, d * m.leech / 100, 'leech'); } if (m.k.heal) this.heal(m, m.max * m.k.heal / 100, 'tal20'); }
       return;
     }
     if (m.swing) {
@@ -205,7 +265,7 @@ export class Fight {
       return;
     }
     if (dist > m.reach) { // сближение по небольшой дуге
-      const sp = m.speed * (m.tac === 1 && this.time < 8 ? 1.2 : 1) * (m.slowT > 0 ? 1 - m.slowV / 100 : 1) * DT, k = Math.min(1, sp / dist), arc = dist > 3 ? .16 : 0;
+      const sp = m.speed * (m.slowT > 0 ? 1 - m.slowV / 100 : 1) * DT, k = Math.min(1, sp / dist), arc = dist > 3 ? .16 : 0;
       m.x += (dx - dy * arc) * k; m.y += (dy + dx * arc) * k; m.moving = 1; m.cd = Math.max(0, m.cd - DT); return;
     }
     if (dist < 1.35) { m.x -= dx / dist * 1.2 * DT; m.y -= dy / dist * 1.2 * DT; }

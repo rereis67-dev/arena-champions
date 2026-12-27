@@ -1,0 +1,133 @@
+svg.emblem,.hb-head .hb-meta svg.emblem {
+  display:inline-block; vertical-align:middle; width:1.45em; height:1.45em;
+  padding:2px; margin-right:4px; color:color-mix(in srgb,var(--school) 48%,white);
+  background:color-mix(in srgb,var(--school) 32%,#070d14);
+  border:1px solid var(--school); border-radius:34%; stroke-width:2;
+}
+.hb-head>svg.emblem { width:46px; height:46px; padding:6px }
+.schools [data-preview] { grid-template-columns:minmax(0,1fr) auto }
+.schools b { display:flex; align-items:center; white-space:nowrap }
+.schools strong { justify-self:end }
+.schools small { justify-self:end }
+.schools .steps { grid-column:1/2 }
+.schools .fav { margin-left:2px; font-size:12px }
+.hero-loading {
+  position:absolute; display:flex; align-items:center; gap:8px; margin-top:6px;
+  background:#0b131df5; color:var(--gold); padding:5px 10px; border-radius:9px;
+}
+.hero-loading .pt { width:36px; height:36px }
+.me0 {
+  --portrait:clamp(76px,6.6vw,108px);
+  --spell:clamp(32px,2.9vw,42px);
+  border-color:color-mix(in srgb,var(--h) 54%,#161f27);
+  background:linear-gradient(125deg,color-mix(in srgb,var(--h) 20%,#111922),#0b121af7 70%);
+}
+.identity { display:flex; align-items:center; justify-content:space-between; gap:4px }
+.identity b { font:700 17px/1 var(--hd); color:#fff; overflow:hidden; text-overflow:ellipsis }
+.identity .school-link { display:flex; align-items:center; font-size:14px; text-decoration:none }
+.identity button:hover { text-decoration:underline }
+.school-row { min-width:0; align-self:start }
+.school-row [data-preview] { width:100% }
+.school-row:has(.school-spells) [data-preview] { border-radius:10px 10px 0 0 }
+.school-spells {
+  display:flex; flex-wrap:wrap; gap:4px; padding:4px 6px;
+  border-left:4px solid var(--school); border-radius:0 0 10px 10px; background:#0b131df5;
+}
+.learned-spell { position:relative; display:block; flex:none; padding:0; border-radius:6px }
+.learned-spell .ic { width:34px; height:34px; border-radius:6px; border:1px solid var(--c) }
+.learned-spell em {
+  position:absolute; right:0; bottom:0; font:700 12px/15px sans-serif;
+  background:#060b13ed; color:#ffe09a; min-width:14px; text-align:center; border-radius:5px;
+}
+.school-spells .new { animation:pop .45s cubic-bezier(.2,1.6,.4,1) }
+.schools.combat-schools { display:none }
+@media(min-width:1024px) and (min-height:640px) {
+  .schools.combat-schools {
+    display:flex; top:calc(105px + var(--st)); bottom:calc(var(--panel-bottom) + 168px);
+  }
+  .combat-schools .effect { display:none }
+  .damage-live { max-height:150px; overflow:hidden }
+}
+.combat-hero {
+  position:fixed; right:calc(14px + var(--sr)); bottom:calc(12px + var(--sb));
+  width:clamp(250px,22vw,320px); max-width:100%;
+}
+.combat-hero .school-link { cursor:default }
+.combat-hero .face,.dock .me0 .face { display:block }
+.combat-hero .g2 { display:none }
+.combat-hero .inv { margin:0 }
+.ctl { left:50%; right:auto; transform:translateX(-50%) }
+.damage-live { bottom:calc(var(--panel-bottom,220px) + 8px); right:calc(14px + var(--sr)) }
+@media(min-width:1024px) and (min-height:640px) {
+  .dock { grid-template-columns:196px minmax(0,960px) clamp(244px,21vw,306px) }
+  .dock .me0,.combat-hero {
+    grid-template-columns:var(--portrait) minmax(0,1fr);
+    gap:9px; padding:10px;
+  }
+  .me0 .face .pt { width:var(--portrait); height:calc(var(--portrait) * 1.23); border-radius:10px }
+  .me0 .face .rk { width:28px; height:28px; font-size:15px }
+  .me0 .mid { width:auto; gap:6px }
+  .me0 .skills { justify-content:space-between; gap:4px }
+  .me0 .skills .ic,.me0 .skills .tree { width:var(--spell); height:var(--spell) }
+  .combat-hero .skills .ic { width:calc(var(--spell) + 8px); height:calc(var(--spell) + 8px) }
+  .me0 .inv { grid-column:1/-1; max-width:none; grid-template-columns:repeat(6,1fr); gap:5px }
+  .me0 .inv .ic,.me0 .inv .e { width:var(--spell); height:var(--spell) }
+  .schools { width:222px; bottom:var(--panel-bottom) }
+  .damage-prev { bottom:var(--panel-bottom); width:222px }
+}
+@media(min-width:1181px) and (min-height:800px) {
+  .schools:has(+ .damage-prev) { bottom:calc(var(--panel-bottom) + 158px) }
+}
+@media(max-width:1023px),(max-height:639px) {
+  .me0 .identity b { font-size:14px }
+  .me0 .identity .school-link { font-size:13px }
+  .combat-hero { width:204px; padding:7px; grid-template-columns:60px 1fr; gap:6px }
+  .combat-hero .face .pt { width:60px; height:70px }
+  .combat-hero .rk { width:24px; height:24px; font-size:13px }
+  .combat-hero .mid { width:auto; display:grid; grid-template-columns:1fr; gap:6px }
+  .combat-hero .skills { gap:5px; justify-content:space-between }
+  .combat-hero .skills .ic { width:34px; height:34px }
+  .combat-hero .inv { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,1fr); gap:3px; overflow:visible }
+  .combat-hero .inv .ic,.combat-hero .inv .e { width:28px; height:28px }
+  .school-spells { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:2px; gap:2px }
+  .learned-spell .ic { width:28px; height:28px }
+  .schools [data-preview] { gap:3px }
+  .schools .steps { display:none }
+  .schools .fav { display:none }
+  .schools .emblem { width:17px; height:17px; margin-right:2px }
+  .dock .me0 .face .pt { width:58px; height:70px }
+}
+@media(min-width:821px) and (max-width:1023px) and (min-height:520px),
+       (min-width:821px) and (min-height:520px) and (max-height:639px) {
+  .dock .me0 { grid-template-columns:58px 1fr; gap:6px }
+  .dock .me0 .inv { grid-column:1/-1; display:flex; overflow:auto; max-width:none; padding:3px }
+  .dock .me0 .skills { gap:4px }
+  .dock .me0 .skills .ic,.dock .me0 .skills .tree { width:32px; height:32px }
+}
+@media(max-width:820px) and (min-height:520px) {
+  .dock .me0 { order:1; grid-template-columns:1fr 58px; padding:6px 10px calc(6px + var(--sb)); gap:4px 8px }
+  .dock .me0 .face { grid-column:2; grid-row:1 }
+  .dock .me0 .mid { grid-template-columns:1fr auto; gap:4px 8px }
+  .dock .me0 .skills { grid-column:2; grid-row:1/3; gap:4px }
+  .dock .me0 .skills .ic,.dock .me0 .tree { width:clamp(28px,9vw,42px); height:clamp(28px,9vw,42px) }
+  .dock .go0 { padding-bottom:4px }
+  .combat-hero { right:6px; bottom:calc(62px + var(--sb)) }
+  .ctl { transform:none; left:6px; right:6px; bottom:calc(8px + var(--sb)) }
+  .watch { display:none }
+  .spectators { bottom:calc(65px + var(--sb)) }
+}
+@media(max-height:519px) {
+  .combat-hero { right:calc(6px + var(--sr)); bottom:calc(6px + var(--sb)) }
+  .ctl { transform:none; left:calc(8px + var(--sl)); right:auto }
+  .damage-live { max-height:clamp(60px,calc(100dvh - var(--panel-bottom) - 96px),136px) }
+  .dock .me0 .face .pt { width:50px; height:62px }
+  .dock .me0 { grid-template-columns:1fr 50px; gap:6px }
+  .dock .me0 .face { grid-column:2; grid-row:1 }
+}
+@media(max-width:380px) {
+  .schools b { font-size:12px }
+  .schools .emblem { padding:1px; width:15px; height:15px }
+  .schools strong { font-size:12px }
+  .dock .me0 .identity .school-link { font-size:12px }
+  .dock .me0 .skills { gap:3px }
+}
