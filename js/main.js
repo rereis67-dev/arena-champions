@@ -1,7 +1,7 @@
 // Интерфейс и ход игры
 import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, heroText, heroK, techText as tt, relicText, TIERN, num } from './data.js';
 import { RUNE, LAND } from './runes.js';
-import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools } from './match.js?v=round8';
+import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools } from './match.js?v=goldxp';
 import { availableHeroes, availableSpell, ROUND_RULE } from './data.js';
 import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=round8';
 import { emblem, techIcon } from './emblems.js';
@@ -210,13 +210,14 @@ addEventListener('keydown', e => {
 function offer(p, id, i) {
   if (!id) return '<div class="card sold">Куплено</div>';
   const t = TECH[id], r = RARITY[t.r], own = p.techs[id] || 0;
-  const no = g.canBuy(p, i), gold = p.lux === i, to = Math.min(t.max, own + (gold ? 2 : 1));
+  const no = g.canBuy(p, i), gold = p.lux === i, levels = gold ? 2 : 1;
+  const to = Math.min(t.max, own + levels), gain = levels * r.points;
   const benefits = [];
   const gains = t.schools.map(s => {
-    const S = SCHOOLS[s], xp = p.schoolPoints[s] || 0, tier = schoolTier(s, xp + r.points);
+    const S = SCHOOLS[s], xp = p.schoolPoints[s] || 0, tier = schoolTier(s, xp + gain);
     const unlock = !no && tier > schoolTier(s, xp);
     if (unlock) benefits.push(`${S.name} · ур. ${tier}: ${bonusText(S, tier)}`);
-    const label = `${S.name} +${r.points}${unlock ? ` → ур. ${tier}` : ''}`;
+    const label = `${S.name} +${gain}${unlock ? ` → ур. ${tier}` : ''}`;
     return `<span class="school-gain${unlock ? ' gain-tier' : ''}" style="--school:${S.color}" title="${label}">${emblem(s)}<span>${label}</span></span>`;
   }).join(' ');
   const change = own >= t.max ? 'макс.' : `ур. ${to}/${t.max}`;
@@ -778,11 +779,12 @@ modal.addEventListener('input', e => { const v = +e.target.value; if (e.target.i
 // ---------- действия
 function purchased(id, bonusCard = false, cube = false) {
   const t = TECH[id], level = g.me.techs[id];
+  const gain = RARITY[t.r].points * (bonusCard ? 2 : 1);
   fresh = id;
   const messages = cube ? [`${RARITY[t.r].name} · ${t.name} · ур. ${level}/${t.max}`] : [];
   for (const s of t.schools) {
     const S = SCHOOLS[s], points = g.me.schoolPoints[s], tier = schoolTier(s, points);
-    if (tier > schoolTier(s, points - RARITY[t.r].points)) messages.push(`${S.name} · ур. ${tier} · ${bonusText(S, tier)}`);
+    if (tier > schoolTier(s, points - gain)) messages.push(`${S.name} · ур. ${tier} · ${bonusText(S, tier)}`);
   }
   if (messages.length) toast(messages.join(' — '));
   audio.play(bonusCard ? 'lux' : level > 1 ? 'up' : 'buy');

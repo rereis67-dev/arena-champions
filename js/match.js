@@ -172,7 +172,7 @@ export class Match {
   }
   learn(p, id, levels = 1) {
     p.techs[id] = Math.min(TECH[id].max, (p.techs[id] || 0) + levels);
-    addSchoolPoints(p.schoolPoints, TECH[id]);
+    addSchoolPoints(p.schoolPoints, TECH[id], levels);
   }
   buy(p, i) { if (this.canBuy(p, i)) return false; const id = p.shop[i]; p.gold -= this.cost(p, id); this.learn(p, id, p.lux === i ? 2 : 1); if (p.lux === i) p.lux = -1; p.shop[i] = null; return true; }
   sellPrice(p, id) { return Math.max(1, RARITY[TECH[id].r].cost * p.techs[id] - 1); }
