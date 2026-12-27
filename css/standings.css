@@ -1,4 +1,5 @@
 .pls .standing-meta { display: none; }
+.pls .win-hit { display:none }
 .spectators {
   position:fixed;
   left:calc(12px + var(--sl));
@@ -77,6 +78,13 @@
 }
 
 @media (min-width: 1024px) and (min-height: 640px) {
+  .pls .win-hit {
+    float:right; display:inline-flex; align-items:center; gap:2px; margin-left:3px;
+    color:#ffb599; font-size:13px; line-height:1.15; font-variant-numeric:tabular-nums;
+  }
+  #ui .pls .win-hit .emblem {
+    width:14px; height:14px; margin:0; padding:0; border:0; background:none; color:inherit;
+  }
   #ui .top {
     --row: clamp(39px, calc((100vh - 322px) / 8), 56px);
     position: fixed;

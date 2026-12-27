@@ -1,5 +1,7 @@
 // Герои и испытания. k — параметры черты: их меняют таланты. tick — самостоятельные способности с перезарядкой.
 // tal: три развилки (ранги 2, 4, 6). [0] закрывает слабость, [1] усиливает сильную сторону.
+import { effectivePoison } from './schools.js';
+
 const T = (name, d, f) => ({ name, d, f });
 const venomHit = (S, m, f) => S.poison(m, f, m.max * m.k.venom / 1000, 'ability1');
 function growFlesh(m, count) {
@@ -126,8 +128,8 @@ export const FIGHTERS = [
     k: { ward: 31, abs: 50, p: .8, st: 1.5, amp: 35, back: .25, skin: 0, shed: 0, crack: 0, haste: 0 },
     on: { hit: (S, m, f) => S.poison(m, f, m.k.p * m.atk / 30, 'ability1'), poisonTick: (S, m, f, v, t, c) => { m.wardS = Math.min(m.wardMax, m.wardS + c.dmg * m.k.back); }, struck: (S, m, f, v, t) => { if (m.k.skin && S.roll(m.k.skin)) S.stone(m, f, .6); if (m.k.shed && !t.shed && m.wardS <= 0) { t.shed = 1; m.wardS = m.wardMax * .8; S.fx('shed', m, m); } } },
     haste: (m, f) => (f.poisonS > 0 ? m.k.haste : 0), out: (m, f) => (f.stoneT > 0 ? m.k.amp : 0),
-    cast: (S, m, f) => { S.fx('gaze', m, f); S.stone(m, f, m.k.st); if (m.k.aw && f.poisonS > 0) { S.fx('asp', m, f); S.hurt(m, f, f.poisonS * 7, 'magic', 'ult'); } if (m.k.crack) S.hurt(m, f, m.atk * m.k.crack, 'phys', 'ult'); }, love: ['poison', 'crit', 'shield'],
-    aw: T('Гнев Горгоны', 'Каменный взгляд взрывает яд на враге: 7 урона за каждую единицу.', m => { m.k.aw = 1; }),
+    cast: (S, m, f) => { S.fx('gaze', m, f); S.stone(m, f, m.k.st); if (m.k.aw && f.poisonS > 0) { S.fx('asp', m, f); S.hurt(m, f, effectivePoison(f.poisonS) * 7, 'magic', 'ult'); } if (m.k.crack) S.hurt(m, f, m.atk * m.k.crack, 'phys', 'ult'); }, love: ['poison', 'crit', 'shield'],
+    aw: T('Гнев Горгоны', 'Каменный взгляд взрывает яд на враге: 7-кратный базовый урон яда, до 1050 до усилений.', m => { m.k.aw = 1; }),
     tal: [[T('Сброс кожи', 'Когда чешуя сбита, один раз за бой отрастает на 80%.', m => { m.k.shed = 1; }), T('Гадючий яд', 'Ещё 1 яда за каждые 30 атаки.', m => { m.k.p += 1; })],
       [T('Каменная кожа', 'Кто бьёт Селис, с шансом 14% каменеет на 0,6 с.', m => { m.k.skin = 14; }), T('Танец кобры', '+35% скорости атаки по отравленному.', m => { m.k.haste = 35; })],
       [T('Панцирь', 'Чешуя принимает на 25% больше урона, запас выше на 14%.', m => { m.k.abs += 25; m.k.ward += 14; }), T('Раскол', 'Взгляд ещё и бьёт на 220% атаки, камень держится на 0,6 с дольше.', m => { m.k.crack = 2.2; m.k.st += .6; })]] },

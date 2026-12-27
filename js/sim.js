@@ -1,7 +1,7 @@
 // Боевая симуляция. Не знает ничего о графике: только состояние и поток событий.
 import { TECH, FIGHTER, FOES, RELIC, RARITY, SCHOOLS, TIER, techVals, availableSpell } from './data.js';
 import { ORDERS, WILL_MAX, WILL_RATE } from './meta.js';
-import { schoolStats } from './schools.js';
+import { effectivePoison, schoolStats } from './schools.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -190,7 +190,7 @@ export class Fight {
   }
   poisonTick(m, f) {
     if (!f.poisonS || f.dead) return;
-    const dmg = this.hurt(m, f, f.poisonS * m.power * (1 - f.poisonRes / 100), 'dot', 'poison');
+    const dmg = this.hurt(m, f, effectivePoison(f.poisonS) * m.power * (1 - f.poisonRes / 100), 'dot', 'poison');
     this.call('poisonTick', m, f, { dmg });
     if (!(m.keepPoison && this.roll(m.keepPoison))) f.poisonS = f.poisonS < .5 ? 0 : f.poisonS * .7;
   }

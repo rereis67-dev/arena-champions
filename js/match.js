@@ -225,14 +225,24 @@ export class Match {
       fight: a === 0 ? mine : new Fight(this.build(this.players[a]), this.trial ? { foe: this.trial, sch: this.sch } : this.build(this.players[b]), this.fightSeed(i + 1))
     }));
   }
+  lossDamage(loser, winnerHealth) {
+    if (this.trial) return 0;
+    const cap = lossCap(loser.rank);
+    const multiplier = (this.env === 'feud' ? 1.5 : 1) * (this.land === 'blood' ? 1.3 : 1);
+    return Math.min(loser.life, cap, Math.round(cap * (.6 + .4 * winnerHealth) * multiplier));
+  }
+  victoryDamage(p) {
+    const pair = this.pairs.find(([a, b, ghost]) => a === p.id || (!ghost && b === p.id));
+    if (!pair || pair[2]) return [0, 0];
+    const foe = this.players[pair[0] === p.id ? pair[1] : pair[0]];
+    return [this.lossDamage(foe, 0), this.lossDamage(foe, 1)];
+  }
   // Засчитать раунд. mine — завершённый бой игрока.
   settle(mine, duels = this.duels(mine)) {
     const feud = this.env === 'feud', blood = this.land === 'blood', res = []; let rev = false;
-    const multiplier = (feud ? 1.5 : 1) * (blood ? 1.3 : 1);
     const apply = (p, won, foe, hp) => {
       p.streak = won ? Math.max(1, p.streak + 1) : Math.min(-1, p.streak - 1);
-      const cap = lossCap(p.rank);
-      const d = won || this.trial ? 0 : Math.min(p.life, cap, Math.round(cap * (.6 + .4 * hp) * multiplier));
+      const d = won ? 0 : this.lossDamage(p, hp);
       p.life -= d;
       const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0;
       if (won) {

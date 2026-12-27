@@ -1,3 +1,5 @@
+import { effectivePoison } from './schools.js';
+
 // Сроки отсчитываем от начала боя, чтобы погрешность шага не сдвигала каждый следующий импульс.
 function every(seconds, effect) {
   return (S, m, f, v, t) => {
@@ -57,10 +59,10 @@ export const RITUALS = [
     d: 'Интервал между срабатываниями яда короче на 0,2 с. С шансом 30% яд не ослабевает после срабатывания.',
     stat: m => { m.poisonInterval -= .2; m.keepPoison += 30; } },
   { id: 'art143', school: 'poison', r: 3, name: 'Лихорадочная линька', v: [],
-    d: 'Ваш яд наносит на 40 урона больше. Каждую секунду враг получает урон в размере 20% яда на вас.',
+    d: 'Ваш яд наносит на 40 урона больше. Каждую секунду враг получает 20% базового урона яда на вас.',
     on: {
       dealing: (S, m, f, v, t, c) => { if (c.src === 'poison') c.n += 40; },
-      tick: every(1, (S, m, f) => { if (m.poisonS > 0) S.hurt(m, f, m.poisonS * .2, 'dot', 'art143'); }),
+      tick: every(1, (S, m, f) => { if (m.poisonS > 0) S.hurt(m, f, effectivePoison(m.poisonS) * .2, 'dot', 'art143'); }),
     } },
 
   // Стужа

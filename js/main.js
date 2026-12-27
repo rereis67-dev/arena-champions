@@ -1,9 +1,9 @@
 // Интерфейс и ход игры
 import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, heroText, heroK, techText as tt, relicText, TIERN, num } from './data.js';
 import { RUNE, LAND } from './runes.js';
-import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools, lossCap } from './match.js?v=trials';
+import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools, lossCap } from './match.js?v=winhit';
 import { availableHeroes, availableSpell, BAN_RULE } from './data.js';
-import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=matchbans';
+import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=venom';
 import { emblem, techIcon } from './emblems.js';
 import { schoolTier, HEAT_AT, makeFighter } from './sim.js';
 import { Stage, BASE } from './stage.js?v=duel2';
@@ -249,15 +249,21 @@ function cubeButton(p) {
       <path d="M12 6.5h.1M5 11h.1M9 17h.1M15 17h.1M17 14h.1M19 11h.1" stroke-width="2.4"/></svg>
     <span>Кубик</span><span class="g">${CUBE_COST}</span></button>`;
 }
+function winHit(q) {
+  if (q.life <= 0) return '–';
+  const [min, max] = g.victoryDamage(q);
+  return min === max ? `${max}` : `${min}–${max}`;
+}
 function standing(q, next, duel) {
   const live = duel != null, current = live && duel === watching, hero = FIGHTER[q.fighter].name;
-  const title = `${q.name} · ${hero} · ранг ${q.rank} · ${q.life} здоровья · ${q.gold} золота`;
+  const damage = winHit(q);
+  const title = `${q.name} · ${hero} · ранг ${q.rank} · ${q.life} здоровья · ${q.gold} золота${q.life ? ` · Урон при победе: ${damage}` : ''}`;
   const ring = q.life > g.life0 / 2 ? 'var(--good)' : q.life > g.life0 / 4 ? 'var(--gold)' : 'var(--bad)';
   const action = live ? `data-a="watch:${duel}" aria-pressed="${current}" ${duel < 0 ? 'disabled' : ''}` : `data-a="scout:${q.id}"`;
   return `<button ${action} class="${q.life <= 0 ? 'out' : ''} ${q.id === next ? 'next' : ''} ${q.id === 0 ? 'me' : ''}"
     title="${title}" aria-label="${title}${q.id === next ? ', следующий соперник' : ''}">
     ${pt(q.fighter)}${bar(q.id === 0 ? 'hp' : 'rd', q.life / g.life0)}
-    <b>${q.id === 0 ? 'Вы' : live ? hero : q.name}</b>
+    <b>${q.life ? `<span class="win-hit" aria-hidden="true">${emblem('attack')}${damage}</span>` : ''}${q.id === 0 ? 'Вы' : live ? hero : q.name}</b>
     <small class="standing-meta"><span class="g">${q.gold}</span>Ранг ${q.rank}</small>
     <em style="--life:${q.life / g.life0 * 100}%;--ring:${ring}">${q.life}</em>
     ${live ? `<span class="duel-state">${duel < 0 ? 'Выбыл' : q.id ? q.name : hero}</span>` : ''}</button>`;
@@ -678,7 +684,7 @@ function overview(tab = 'summary') {
   const keys = [...g.sch, ...Object.keys(SCHOOLS).filter(s => !g.sch.includes(s))];
   const headings = schools
     ? keys.map(s => `<th title="${SCHOOLS[s].name}" class="${g.sch.includes(s) ? '' : 'inactive'}">${emblem(s)}<small>${SCHOOLS[s].name}</small></th>`).join('')
-    : '<th>П / Пор.</th><th>Серия</th><th>Золото<br>сейчас / всего</th><th>Таланты</th><th>Ведущие школы</th><th>Приёмы</th><th>Реликвии</th><th>Пробуждение</th>';
+    : '<th>Урон при<br>победе</th><th>П / Пор.</th><th>Серия</th><th>Золото<br>сейчас / всего</th><th>Таланты</th><th>Ведущие школы</th><th>Приёмы</th><th>Реликвии</th><th>Пробуждение</th>';
   const rows = order.map(p => {
     const f = FIGHTER[p.fighter];
     const hero = `<th scope="row"><button data-a="scout:${p.id}" title="Подробнее: ${f.name}">
@@ -688,7 +694,7 @@ function overview(tab = 'summary') {
     const learned = Object.keys(p.techs);
     const cells = schools
       ? keys.map(s => `<td class="${g.sch.includes(s) ? '' : 'inactive'}">${p.schoolPoints[s] || '–'}</td>`).join('')
-      : `<td>${p.wins} / ${p.losses ?? '–'}</td><td class="${p.streak > 0 ? 'win' : 'los'}">${p.streak > 0 ? '+' : ''}${p.streak || '–'}</td>
+      : `<td>${winHit(p)}</td><td>${p.wins} / ${p.losses ?? '–'}</td><td class="${p.streak > 0 ? 'win' : 'los'}">${p.streak > 0 ? '+' : ''}${p.streak || '–'}</td>
         <td><span class="g">${p.gold}</span> / ${p.partialGold ? '≥' : ''}${p.earned}</td>
         <td><button class="stat-tree" data-a="scout:${p.id}" title="${talents.join(' · ') || 'Нет талантов'}">${svg.tree}${talents.length}</button></td>
         <td><div class="stat-strip">${top.map(s => `<span title="${SCHOOLS[s].name}">${emblem(s)}${p.schoolPoints[s]}</span>`).join('') || '–'}</div></td>
@@ -754,6 +760,7 @@ function scout(id) {
       <p>${next ? `При ${next} очк.: ${bonusText(S, tier + 1)}` : 'Максимальный бонус'}</p></div>`;
   }).join('');
   open(`<div class="li">${pt(q.fighter)}<div><h2>${q.name}</h2><p>${f.name}. ${f.role}. Ранг ${q.rank}, побед ${q.wins}, серия ${q.streak > 0 ? '+' : ''}${q.streak}</p></div><b class="g">${q.gold}</b></div>
+    ${q.life ? `<p>Урон сопернику при победе: <b>${winHit(q)}</b>. ${g.trial ? 'В испытании здоровье матча не теряется.' : 'Зависит от оставшегося здоровья победителя и ранга соперника.'}</p>` : ''}
     <table class="scout-stats"><thead><tr><th>До боя</th><th>Вы</th>${rival ? '<th>Враг</th><th>У вас ±</th>' : ''}</tr></thead><tbody>${comparison}</tbody></table>
     ${q.aw ? `<p style="margin:6px 0"><b style="color:#ffe7a8">Пробуждён: ${f.aw.name}.</b> ${nb(f.aw.d)}</p>` : ''}${vsw(f)}
     ${schools ? `<h3>Школы · ${q.name}</h3>${schools}` : ''}

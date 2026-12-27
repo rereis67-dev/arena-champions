@@ -19,6 +19,11 @@ export const SCHOOLS = {
   chaos: school('Разлад', '#f27aff', [1, 2, 3, 4, 5], v => `+${15 * v} разлада в начале боя, +${20 * v} урона разладом`),
 };
 
+// Ослабление и доли источников считаются по полному запасу, урон — по эффективным дозам.
+export function effectivePoison(stacks) {
+  return stacks <= 60 ? stacks : Math.min(150, 60 + (stacks - 60) / 4);
+}
+
 export function schoolStats(m, build, points) {
   const active = s => !build.sch || build.sch.includes(s);
   const bonus = s => SCHOOLS[s].values[m.tiers[s] - 1] ?? 0;

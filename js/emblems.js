@@ -1,4 +1,4 @@
-import { SCHOOLS, TECHS } from './data.js';
+import { SCHOOLS } from './data.js';
 
 // Оригинальные знаки школ, сетка 24 × 24.
 const marks = {
@@ -23,25 +23,24 @@ export function emblem(s) {
   return `<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true" style="--school:${SCHOOLS[s].color}">${mark(s)}</svg>`;
 }
 
-// У родственных приёмов совпадают печати, но различаются руны на ободе.
-const runes = ['M-3 0h6', 'M-3 1l3-3 3 3', 'M0-2 2 0 0 2-2 0Z', 'M-3 2l2-4m2 4 2-4', 'M-3 0h6M0-2v4'];
-const variants = {};
-const seals = new Map();
-for (const t of TECHS) {
-  const [a, b] = t.schools;
-  const family = t.schools.join('/');
-  const n = variants[family] || 0;
-  variants[family] = n + 1;
-  const rune = (x, i) => `<path transform="translate(${x} 4)" d="${runes[i % runes.length]}"/>`;
-  seals.set(t.id, `<svg viewBox="0 0 40 40" aria-hidden="true">
-    <g stroke="var(--rim)" stroke-width="1.5">${rune(7, n)}${rune(33, Math.floor(n / runes.length))}</g>
-    <g transform="${b ? 'translate(1 5) scale(.9)' : 'translate(6 6) scale(1.17)'}">${mark(a)}</g>
-    ${b ? `<g transform="translate(19 17) scale(.8)" style="color:${SCHOOLS[b].color}">
-      <circle cx="12" cy="12" r="14" fill="#080f1b" stroke="none"/>${mark(b)}</g>` : ''}
-  </svg>`);
-}
+// Оригинальные ИИ-иллюстрации в assets/ui/spells.webp: 14 × 13 ячеек по 112 пикселей.
+const spellTiles = new Map([
+  0, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30,
+  31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45,
+  47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+  61, 62, 63, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77,
+  78, 79, 80, 81, 82, 83, 88, 89, 90, 91, 92, 93, 94, 95,
+  96, 97, 98, 99, 100, 102, 103, 104, 109, 111, 112, 113, 114, 115,
+  116, 117, 118, 119, 120, 121, 122, 123, 124, 131, 132, 133, 134, 135,
+  136, 138, 139, 140, 141, 142, 143, 144, 145, 153, 154, 155, 158, 159,
+  160, 161, 162, 163, 164, 165, 166, 167, 174, 177, 178, 179, 180, 181,
+  182, 183, 184, 185, 186, 187, 193, 199, 200, 201, 202, 203, 204, 205,
+  206, 207, 208, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 240,
+  241, 242, 243, 244, 245, 246, 247, 248, 261, 262, 263, 265, 266, 267,
+].map((id, i) => [`art${id}`, `${i % 14 / 13 * 100}% ${Math.floor(i / 14) / 12 * 100}%`]));
 
 export function techIcon(t, level, cls, border) {
   const pips = level ? `<span class="lv">${Array.from({ length: t.max }, (_, i) => `<i class="${i < level ? 'f' : ''}"></i>`).join('')}</span>` : '';
-  return `<span class="ic seal ${cls}" style="--school:${SCHOOLS[t.school].color};--c:${border || SCHOOLS[t.school].color}">${seals.get(t.id)}${pips}</span>`;
+  return `<span class="ic seal ${cls}" style="--c:${border || SCHOOLS[t.school].color};background-position:${spellTiles.get(t.id)}">${pips}</span>`;
 }
