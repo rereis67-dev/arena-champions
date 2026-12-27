@@ -291,10 +291,12 @@ let fresh = null; function drawPrep() {
   <div class="dock">${ev ? `<button class="evn" data-a="event" style="--c:${ev.c}" aria-label="Событие: ${ev.name}">${esv(g.env)}<span><b>${ev.name}</b>${ev.d}</span></button>` : ''}
   ${heroPanel()}
   <section class="shop p"><header><h2>Лавка</h2><button class="g big" data-a="inc" aria-label="Золото: ${p.gold}">${p.gold}</button></header>
-  <div class="cards">${p.shop.map((id, i) => offer(p, id, i)).join('')}</div>${rn ? `<button class="card rn ${g.canRune(p) ? '' : 'no'}" data-a="rune">${ic(rn.i)}<span class="tx"><b>${rn.name}</b><small>Руна</small><p>${nb(rn.d)}</p></span><span class="g">${rn.cost}</span></button>` : ''}
-  <div class="act ${rn ? 'r4' : ''}"><button class="b" data-a="roll" aria-label="Обновить лавку за ${rc}" ${p.gold < rc ? 'disabled' : ''}>${svg.roll}<span class="roll-label">Обновить</span>${rc ? `<span class="g">${rc}</span>` : '<em>даром</em>'}${kb('D')}</button>
+  <div class="cards">${p.shop.map((id, i) => offer(p, id, i)).join('')}</div>
+  <div class="act r4"><button class="b" data-a="roll" aria-label="Обновить лавку за ${rc}" ${p.gold < rc ? 'disabled' : ''}>${svg.roll}<span class="roll-label">Обновить</span>${rc ? `<span class="g">${rc}</span>` : '<em>даром</em>'}${kb('D')}</button>
   ${cubeButton(p)}
-  <button class="b" data-a="xp" ${p.gold < XP_COST || p.rank >= MAX_RANK ? 'disabled' : ''}>${p.rank >= MAX_RANK ? 'Ранг 6' : `Опыт <span class="g">${XP_COST}</span>${kb('F')}`}</button><button class="b sq ${p.locked ? 'on' : ''}" data-a="lock" aria-pressed="${p.locked}" aria-label="Оставить лавку до следующего раунда">${svg.lock}</button>${rn ? `<button class="b sq rnb" data-a="runew" aria-label="Руна: ${rn.name}, ${rn.cost} золота">${ic(rn.i)}<em>${rn.cost}</em></button>` : ''}</div></section>
+  <button class="b" data-a="xp" ${p.gold < XP_COST || p.rank >= MAX_RANK ? 'disabled' : ''}>${p.rank >= MAX_RANK ? 'Ранг 6' : `Опыт <span class="g">${XP_COST}</span>${kb('F')}`}</button><button class="b sq ${p.locked ? 'on' : ''}" data-a="lock" aria-pressed="${p.locked}" aria-label="Оставить лавку до следующего раунда">${svg.lock}</button>
+  ${rn ? `<button class="b sq rnb" data-a="runew" aria-label="Руна: ${rn.name}, ${rn.cost} золота" data-effect="${rn.d}">${ic(rn.i)}<em>${rn.cost}</em></button>`
+    : `<button class="b sq rnb" disabled aria-label="Нет доступной руны">${ic(RUNE.gild.i)}</button>`}</div></section>
   <section class="go0 p"><button class="foe ${revn ? 'rv' : ''}" data-a="${g.trial ? 'trial' : 'scout:' + next}">${pt(fid)}<span><b>${g.trial ? foe.name : g.myFoe().name}</b><small class="hb">${g.trial ? 'испытание' : revn ? 'реванш: +2 золота' : foe.name}</small></span></button>
   <button class="b go" data-a="fight">В бой${kb('пробел')}</button></section></div>`;
   pads();
@@ -646,7 +648,7 @@ function showItemTip(button) {
   tip.setAttribute('role', 'tooltip');
   const name = document.createElement('b');
   name.textContent = button.getAttribute('aria-label');
-  tip.append(name, button.dataset.effect ?? RUNE[g.me.rune].d);
+  tip.append(name, button.dataset.effect);
   (button.closest('#modal') || ui).append(tip);
   button.setAttribute('aria-describedby', tip.id);
   const r = button.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -654,7 +656,7 @@ function showItemTip(button) {
   tip.style.top = `${r.top >= h + 16 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)}px`;
 }
 for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout', 'click']) document.addEventListener(event, e => {
-  const button = e.target.closest('.stat-relic, .rnb');
+  const button = e.target.closest('.stat-relic, .rnb:enabled');
   if (!button || button.contains(e.relatedTarget) || (event.startsWith('pointer') && e.pointerType === 'touch')) return;
   if (event === 'click' && button.matches('.rnb')) return hideItemTip();
   if (event === 'pointerout' || event === 'focusout') {
