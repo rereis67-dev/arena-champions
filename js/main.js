@@ -3,7 +3,7 @@ import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, REL
 import { RUNE, LAND } from './runes.js';
 import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools, lossCap } from './match.js?v=winhit';
 import { availableHeroes, availableSpell, BAN_RULE } from './data.js';
-import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=venom';
+import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=overflow';
 import { emblem, techIcon } from './emblems.js';
 import { schoolTier, HEAT_AT, makeFighter } from './sim.js';
 import { Stage, BASE } from './stage.js?v=duel2';

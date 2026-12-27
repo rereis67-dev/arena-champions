@@ -25,12 +25,15 @@ export function effectivePoison(stacks) {
 }
 
 export function schoolStats(m, build, points) {
+  // В матче хранится полная сумма, но в бою учитываются только очки до последнего порога.
+  const combatPoints = {};
+  for (const s in points) combatPoints[s] = Math.min(points[s], SCHOOLS[s].at.at(-1));
   const active = s => !build.sch || build.sch.includes(s);
   const bonus = s => SCHOOLS[s].values[m.tiers[s] - 1] ?? 0;
   const [hp, faster] = bonus('health') || [0, 0];
   const [poison, tick] = bonus('poison') || [0, 0];
   Object.assign(m, {
-    schoolPoints: points, wins: build.wins || 0, culls: build.culls || 0, bonus,
+    schoolPoints: combatPoints, wins: build.wins || 0, culls: build.culls || 0, bonus,
     attackInterval: 0, evadePower: 60 + 4 * bonus('evasion'), magicEvade: 0, magicCrit: 0,
     ignoreCrit: 0, ignoreEvade: 0, failHeal: 0, failBarrier: 0, failFrost: 0, failInjury: 0, failFury: 0,
     healFlat: bonus('healing'), healFactor: active('healing') ? 1 : .7,

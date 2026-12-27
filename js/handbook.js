@@ -35,7 +35,7 @@ const card = (icon, name, meta, text, mark = '', color = 'var(--gold)') => `
 export function schoolProgress(school, points = 0) {
   const max = school.at.at(-1);
   const goal = school.at.find(at => at > 1 && at > points) ?? max;
-  return `${Math.min(points, max)}/${goal}`;
+  return `${points}/${goal}`;
 }
 
 export function handbook({ open, ic, pt, g }) {
