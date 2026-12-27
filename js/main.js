@@ -1,9 +1,9 @@
 // Интерфейс и ход игры
 import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, heroText, heroK, techText as tt, relicText, TIERN, num } from './data.js';
 import { RUNE, LAND } from './runes.js';
-import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools } from './match.js?v=goldxp';
-import { availableHeroes, availableSpell, ROUND_RULE } from './data.js';
-import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=round8';
+import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools } from './match.js?v=matchbans';
+import { availableHeroes, availableSpell, BAN_RULE } from './data.js';
+import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=matchbans';
 import { emblem, techIcon } from './emblems.js';
 import { schoolTier, HEAT_AT, makeFighter } from './sim.js';
 import { Stage, BASE } from './stage.js?v=duel2';
@@ -695,16 +695,16 @@ function overview(tab = 'summary') {
   open(`<section class="overview"><h2>Статистика · раунд ${g.round}</h2>
     <div class="sg"><button class="b ${schools ? '' : 'on'}" data-a="overview:summary">Обзор</button><button class="b ${schools ? 'on' : ''}" data-a="overview:schools">Школы</button></div>
     <div class="stat-scroll" tabindex="0"><table aria-label="Статистика игроков"><thead><tr><th>Игрок / герой</th>${headings}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p>${schools ? 'Серым отмечены закрытые школы. Очки сохраняются.' : 'Победы / поражения · Серия побед (+) или поражений (−) · Приёмы: активные / изученные. Золото включает стартовый запас, без перепродаж.'}
+    <p>${schools ? 'Серым отмечены школы, закрытые на весь матч.' : 'Победы / поражения · Серия побед (+) или поражений (−) · Приёмы: активные / изученные. Золото включает стартовый запас, без перепродаж.'}
     ${g.players.some(p => p.partialGold) && !schools ? '≥ — в старом сохранении учтена только часть дохода.' : ''}</p></section>`);
 }
 function bans() {
   const schools = Object.keys(SCHOOLS).filter(s => !g.sch.includes(s));
   const paused = Object.keys(g.me.techs).filter(id => !inMatch(TECH[id]));
-  open(`<h2>Баны · раунд ${g.round}</h2><p class="lead">${ROUND_RULE}</p>${schools.map(s => {
+  open(`<h2>Баны на весь матч</h2><p class="lead">${BAN_RULE}</p>${schools.map(s => {
     const heroes = FIGHTERS.filter(f => f.love[0] === s).map(f => f.name);
     return `<div class="li">${emblem(s)}<b>${SCHOOLS[s].name}</b><span>${heroes.join(', ') || '—'}</span></div>`;
-  }).join('')}${paused.length ? '<h3>Не действуют в этом раунде</h3>' : ''}
+  }).join('')}${paused.length ? '<h3>Не действуют в этом матче</h3>' : ''}
   ${paused.map(id => `<button class="b" data-a="tech:${id}">${ic(id)}${TECH[id].name}</button>`).join('')}${endb}`);
 }
 function repick() {
@@ -762,16 +762,16 @@ function school(s) {
   const list = schoolSpells(s, p?.techs).map(t => {
     const lv = p?.techs[t.id], offered = p?.shop.includes(t.id);
     return `<div class="li">${ic(t.id, lv || 0, '', S.color)}<p><b style="color:${RARITY[t.r].color}">${t.name}.</b> ${techText(t, lv || 1)}
-      <span class="learned ${lv ? 'known' : ''}">${[lv ? `Изучено · ур. ${lv}/${t.max}` : `Не изучен · ур. 0/${t.max}`, RARITY[t.r].name, t.schools.length > 1 && schoolLabels(t), !inMatch(t) ? 'Закрыт в этом раунде' : tier < RARITY[t.r].unlock && `С ур. школы ${RARITY[t.r].unlock}`, offered && 'В лавке'].filter(Boolean).join(' · ')}</span></p>
+      <span class="learned ${lv ? 'known' : ''}">${[lv ? `Изучено · ур. ${lv}/${t.max}` : `Не изучен · ур. 0/${t.max}`, RARITY[t.r].name, t.schools.length > 1 && schoolLabels(t), !inMatch(t) ? 'Закрыт в этом матче' : tier < RARITY[t.r].unlock && `С ур. школы ${RARITY[t.r].unlock}`, offered && 'В лавке'].filter(Boolean).join(' · ')}</span></p>
       <b class="g">${p ? g.cost(p, t.id) : RARITY[t.r].cost}</b></div>`;
   });
   const hero = FIGHTER[p?.fighter || sel];
-  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ур. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · рекомендуемая школа. ${hero.affinity}</p>` : ''}<p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} Действует только старший бонус.${g && !g.sch.includes(s) ? ' Школа закрыта до следующего розыгрыша.' : ''}</p>${bonuses.join('')}<h3>Приёмы школы · ${list.length}</h3>${list.join('')}`);
+  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ур. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · рекомендуемая школа. ${hero.affinity}</p>` : ''}<p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} Действует только старший бонус.${g && !g.sch.includes(s) ? ' Школа закрыта до конца матча.' : ''}</p>${bonuses.join('')}<h3>Приёмы школы · ${list.length}</h3>${list.join('')}`);
 }
 let bs = 0, bn = 1; function bet() { if (g.bet) { const q = g.players[g.feature[g.bet.side]]; open(`<h2>Ставка сделана</h2><p>${g.bet.sum} на бойца ${q.name}, коэффициент ${num(g.bet.k)}. Итог узнаете после своего боя.</p>${endb}`); return; } const o = g.odds(), mx = g.maxBet(); bn = Math.max(1, Math.min(bn, mx)); open(`<h2>Ставки</h2><p class="lead">Пока вы дерётесь, на соседней арене идёт этот бой. Можно поставить до ${g.maxBet()}.</p><div class="rel" style="grid-template-columns:1fr 1fr">${g.feature.map((id, i) => { const q = g.players[id]; return `<button data-a="side:${i}" class="${bs === i ? 'on' : ''}">${pt(q.fighter)}<b>${q.name}</b><p>${FIGHTER[q.fighter].name}, выплата ×${num(o[i])}</p></button>`; }).join('')}</div>${mx < 1 ? '<p style="margin-top:12px">Не хватает золота.</p>' : `<label class="row" style="margin-top:12px"><span>Сумма: <b class="g" id="bv">${bn}</b></span><input id="bn" type="range" min="1" max="${mx}" value="${bn}"></label>`}<div class="end"><button class="b go" data-a="putbet" ${mx < 1 ? 'disabled' : ''}>Поставить</button></div>`); }
 const RULES = Object.fromEntries([['Герой', 'У каждого две способности, коронный приём, сильная сторона и слабость. Коронный приём срабатывает, когда копится энергия.'], ['Таланты', 'На рангах 2, 4 и 6 выбирайте: закрыть слабость или усилить сильное.'], ['Пробуждение', `С ранга ${AWAKE_RANK} за ${AWAKE_COST} золота усиливает коронный приём героя. Покупается в дереве талантов.`], ['Порывы', 'Герой применяет их в бою сам. Щит под коронный приём врага отражает его, Ярость ускоряет удары, Воля приближает свой коронный приём.'], ['События', 'С третьего раунда бой может пройти под кровавой луной, в грозу или тумане. Событие видно до боя.'], ['Лига', 'Место в матче двигает вас по лигам. Опыт героя открывает ему награды.'],
   ['Приёмы', `Повторная покупка повышает уровень приёма. Максимум: ${Object.values(RARITY).map(r => `${r.name.toLowerCase()} — ${r.max}`).join(', ')}. Золотая карта даёт сразу два уровня в пределах максимума. У двойного приёма один общий уровень.`],
-  ['Школы', `${ROUND_RULE} ${SCHOOL_RULE} Уровни школы открываются на 1, 4, 10, 20 и 40 очках. Звездой отмечена любимая школа героя. Дробь показывает очки и ближайший порог.`],
+  ['Школы', `${BAN_RULE} ${SCHOOL_RULE} Уровни школы открываются на 1, 4, 10, 20 и 40 очках. Звездой отмечена любимая школа героя. Дробь показывает очки и ближайший порог.`],
   ['Земля', 'Перед первым раундом все голосуют за бонус на весь матч. Ваш голос считается за два.'], ['Руны', 'Иногда появляются в лавке после обновления. Дают небольшую помощь, одна покупка за раунд.'], ['Ранг', 'Открывает таланты и пробуждение. Число изученных приёмов не ограничено. Растёт сам и за золото.'], ['Золото', 'За каждые 10 накопленных — плюс 1 в раунд, до 5. Серии побед и поражений тоже приносят золото.'], ['Поражение', 'Отнимает здоровье и возвращает до 4 золота. Когда здоровье кончится, вы выбываете. Победа над тем, кто вас бил, — реванш и 2 золота.'], ['Испытания', 'Раунды 1, 2, 7 и 13 — против лесных чудовищ. После 2, 7 и 13 раунда выбираете реликвию, поздние сильнее.'], ['Жара', `После ${HEAT_AT}-й секунды боя арена жжёт обоих всё сильнее, лечение слабеет.`]]), RG = [['Бой', ['Герой', 'Порывы', 'События', 'Жара']], ['Сборка', ['Приёмы', 'Школы', 'Таланты', 'Пробуждение', 'Ранг', 'Руны']], ['Матч', ['Золото', 'Поражение', 'Испытания', 'Земля', 'Лига']]];
 function help(first) { if (first) { open(`<h2>Три вещи перед боем</h2><p class="lead">Восемь героев, один победитель. Герои дерутся сами.</p><div class="li">${ic(g.me.shop.find(Boolean))}<p><b style="color:#fff">Собирайте приёмы.</b> Одинаковые поднимают уровень, приёмы одной школы дают бонус.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">Изучите соперника.</b> Нажмите на его портрет перед боем, чтобы сравнить характеристики и приёмы.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">Выбирайте таланты.</b> На рангах 2, 4 и 6 можно закрыть слабость героя или усилить сильное.</p><span></span></div><div class="end"><button class="b" data-a="help">Все правила</button><button class="b go" data-a="close">Понятно</button></div>`); return; } open(`<h2>Правила</h2><p class="lead">Восемь героев, один победитель. Герои дерутся сами. В бою можно переключаться между дуэлями в меню «Смотреть». Ваш бой продолжится.</p>${RG.map(([n, L], i) => `<details ${i ? '' : 'open'}><summary>${n}</summary>${L.map(a => `<div class="li"><b>${a}</b><p>${RULES[a]}</p></div>`).join('')}</details>`).join('')}<h3>Школы</h3><div class="seg">${Object.entries(SCHOOLS).map(([k, s]) => `<button class="b" data-a="school:${k}" style="color:color-mix(in srgb,${s.color} 65%,#fff)">${s.name}</button>`).join('')}</div>`); }
 function opts() { open(`<h2>Настройки</h2><h3>Графика</h3><div class="sg">${[['low', 'Простая'], ['mid', 'Средняя'], ['high', 'Высокая']].map(([k, n]) => `<button class="b ${stage.quality === k ? 'on' : ''}" data-a="q:${k}">${n}</button>`).join('')}</div><h3>Кровь</h3><div class="sg"><button class="b ${opt.blood ? 'on' : ''}" data-a="blood:1">Показывать</button><button class="b ${opt.blood ? '' : 'on'}" data-a="blood:0">Скрыть</button></div><h3>Звук</h3><label class="row"><span>Эффекты</span><input id="vs" type="range" min="0" max="1" step=".05" value="${opt.sfx}"></label><label class="row"><span>Музыка</span><input id="vm" type="range" min="0" max="1" step=".05" value="${opt.music}"></label><div class="end">${g && screen === 'prep' ? '<button class="b" data-a="quit">Сдаться и выйти</button>' : ''}<button class="b" data-a="help">Правила</button></div>`); }

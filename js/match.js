@@ -13,9 +13,9 @@ const schoolKey = s => legacySchools[s] || s;
 const playerFirst = pair => pair[1] === 0 && !pair[2] ? [0, pair[0]] : pair;
 const NAMES = ['Одрик', 'Хальма', 'Бес', 'Рутгар', 'Ясень', 'Скорна', 'Тихий', 'Велена', 'Гнат', 'Ирма', 'Корвус', 'Дол'];
 
-// Отдельный генератор: покупки и обновления лавки не меняют будущие запреты.
-export function drawSchools(seed, round = 0, previous = []) {
-  const rand = rng(seed ^ Math.imul(round, 0x9e3779b9));
+// Выбор героя и сам матч используют один набор школ.
+export function drawSchools(seed) {
+  const rand = rng(seed);
   const pool = Object.keys(SCHOOLS);
   for (;;) {
     for (let i = pool.length - 1; i > 0; i--) {
@@ -23,7 +23,7 @@ export function drawSchools(seed, round = 0, previous = []) {
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
     const schools = pool.slice(0, ACTIVE_SCHOOLS);
-    if ((previous?.length !== ACTIVE_SCHOOLS || schools.some(s => !previous.includes(s))) && availableHeroes(schools).length >= 8) return schools;
+    if (availableHeroes(schools).length >= 8) return schools;
   }
 }
 
@@ -44,7 +44,7 @@ export class Match {
   constructor(data) {
     Object.assign(this, data);
     if (this.pairs) this.pairs = this.pairs.map(playerFirst);
-    if (this.players && this.sch?.length !== ACTIVE_SCHOOLS) this.rotateSchools();
+    if (this.players && this.sch?.length !== ACTIVE_SCHOOLS) this.migrateSchools();
     for (const p of this.players || []) {
       if (p.earned == null) { p.earned = p.gold; p.partialGold = true; }
       p.losses ??= p.life > 0 ? Math.max(0, this.round - (this.mode === 'full' ? 1 : 3) - p.wins) : null;
@@ -83,8 +83,8 @@ export class Match {
     g.landOffer = g.shuffle(LANDS.map(x => x.id)).slice(0, 3); g.plan();
     return g;
   }
-  rotateSchools(round = this.round) {
-    this.sch = drawSchools(this.seed, round, this.sch);
+  migrateSchools() {
+    this.sch = drawSchools(this.seed);
     const living = this.alive();
     const pool = this.shuffle(availableHeroes(this.sch).map(f => f.id).filter(id => !living.some(p => p.fighter === id)));
     for (const p of living) {
@@ -259,8 +259,6 @@ export class Match {
     const left = this.alive(); if (left.length === 1) left[0].place = 1;
     this.last = { round: this.round, res, bet: this.bet, inc: {}, rev, env: this.env };
     if (this.me.place) { this.over = true; this.place = this.me.place; return this.last; }
-    this.rotateSchools(this.round + 1);
-    for (const p of this.alive()) if (p.locked) this.refreshLocked(p);
     for (const p of this.alive()) {
       const inc = this.income(p);
       if (p.id === 0) this.last.inc = inc;

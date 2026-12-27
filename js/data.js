@@ -5,7 +5,7 @@ import { SCHOOLS } from './schools.js';
 import { FIGHTERS } from './heroes.js';
 export { SCHOOLS };
 export const ACTIVE_SCHOOLS = 8;
-export const ROUND_RULE = 'Каждый раунд случайно закрываются 5 из 13 школ. Если любимая школа героя закрыта, нужно сменить героя. Для двойного приёма нужны обе школы. Изученные приёмы и очки сохраняются до возвращения школ.';
+export const BAN_RULE = 'Перед выбором героя случайно закрываются 5 из 13 школ. Остальные 8 доступны до конца матча. Герои с закрытой любимой школой недоступны. Для двойного приёма нужны обе школы.';
 export const availableSpell = (t, schools) => t.schools.every(s => schools.includes(s));
 export const availableHeroes = schools => FIGHTERS.filter(f => schools.includes(f.love[0]));
 

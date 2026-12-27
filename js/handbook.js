@@ -1,4 +1,4 @@
-import { FIGHTERS, MAX_TECH_LEVEL, RARITY, RELICS, SCHOOLS, SCHOOL_RULE, ROUND_RULE, TECHS, TIERN, relicText, techText } from './data.js';
+import { FIGHTERS, MAX_TECH_LEVEL, RARITY, RELICS, SCHOOLS, SCHOOL_RULE, BAN_RULE, TECHS, TIERN, relicText, techText } from './data.js';
 import { RUNES, LANDS } from './runes.js';
 import { EVENTS } from './meta.js';
 import { schoolTier } from './sim.js';
@@ -13,7 +13,7 @@ export const schoolNotes = {
   evasion: 'Уклонение снижает физический урон на 60% до бонусов. От чистого урона уклониться нельзя.',
   crit: 'Обычный крит наносит 150% физического урона. Чистый урон не бывает критическим.',
   health: 'При нулевом здоровье герой погибает. Мастерство школы ускоряет срабатывание её периодических приёмов.',
-  healing: 'Лечение восстанавливает здоровье. Если школа не выбрана для раунда, лечение слабее на 30%.',
+  healing: 'Лечение восстанавливает здоровье. Если школа не выбрана для матча, лечение слабее на 30%.',
   ultimate: 'Когда энергия заполнена, герой автоматически применяет коронный приём.',
   poison: 'Каждая доза яда наносит 1 урон раз в секунду. После срабатывания исчезает 30% яда.',
   frost: 'Иней замедляет атаки и набор энергии, гасит пыл. Каждую секунду тает 30% инея.',
@@ -50,7 +50,7 @@ export function handbook({ open, ic, pt, g }) {
       <div class="hb-filters">
         <input type="search" placeholder="Название или эффект" aria-label="Поиск по разделу">
         <select name="school" aria-label="Школа"><option value="">Все школы</option>
-          ${g?.sch ? '<option value="pool">Школы раунда</option>' : ''}${options(SCHOOLS)}</select>
+          ${g?.sch ? '<option value="pool">Школы матча</option>' : ''}${options(SCHOOLS)}</select>
         <select name="rarity" aria-label="Редкость"><option value="">Любая редкость</option>${options(RARITY)}</select>
         <select name="level" aria-label="Уровень приёма">${Array.from({ length: MAX_TECH_LEVEL }, (_, i) =>
           `<option value="${i + 1}">Ур. ${i + 1}</option>`).join('')}</select>
@@ -86,7 +86,7 @@ export function handbook({ open, ic, pt, g }) {
         const r = RARITY[t.r], own = p?.techs[t.id], lv = Math.min(t.max, +level.value);
         const names = t.schools.map(schoolName).join(' / ');
         const gain = `+${r.points} очк.${t.schools.length > 1 ? ' каждой школе' : ''}`;
-        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ур. ${lv}/${t.max} · ${r.cost} зол. · ${gain}${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}${t.schools.some(absent) ? ' · закрыто в этом раунде' : ''}`,
+        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ур. ${lv}/${t.max} · ${r.cost} зол. · ${gain}${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}${t.schools.some(absent) ? ' · закрыто в этом матче' : ''}`,
           techText(t, lv), own ? `Изучено · ур. ${own}/${t.max}` : '', SCHOOLS[t.school].color);
       }
     } else if (chapter === 'schools') {
@@ -95,12 +95,12 @@ export function handbook({ open, ic, pt, g }) {
         const bonuses = s.at.map((at, i) => `<div class="hb-bonus"><b>${at}</b>
           <span>Ур. ${i + 1}: ${s.bonus[i]}${active === i + 1 ? ' <strong>· активно</strong>' : ''}</span></div>`).join('');
         add(emblem(id), s.name,
-          p ? `${schoolProgress(s, points)} · ур. ${active}${absent(id) ? ' · закрыто в этом раунде' : ''}` : 'Очки школы и бонусы', schoolNotes[id] + bonuses, '', s.color);
+          p ? `${schoolProgress(s, points)} · ур. ${active}${absent(id) ? ' · закрыто в этом матче' : ''}` : 'Очки школы и бонусы', schoolNotes[id] + bonuses, '', s.color);
       }
     } else if (chapter === 'heroes') {
       for (const f of FIGHTERS) {
         const id = f.love[0];
-        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>Любимая школа: ${schoolName(id)}${absent(id) ? ' · закрыто в этом раунде' : ''}</b><br>${f.affinity || f.title}`,
+        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>Любимая школа: ${schoolName(id)}${absent(id) ? ' · закрыто в этом матче' : ''}</b><br>${f.affinity || f.title}`,
           p?.fighter === f.id ? 'Ваш герой' : '', SCHOOLS[id].color);
       }
     } else if (chapter === 'relics') {
@@ -124,7 +124,7 @@ export function handbook({ open, ic, pt, g }) {
     find('[role=status]').textContent = `${chapters[chapter]} · ${results.length}`;
     list.innerHTML = results.join('') || '<p>Ничего не найдено. Измените запрос или сбросьте фильтры.</p>';
     find('.hb-rule')?.remove();
-    if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">${ROUND_RULE} ${SCHOOL_RULE}</p>`);
+    if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">${BAN_RULE} ${SCHOOL_RULE}</p>`);
     panel.parentElement.scrollTop = 0;
   }
 
