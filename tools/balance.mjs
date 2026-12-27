@@ -1,5 +1,5 @@
 // node tools/balance.mjs [samples] [seed] [--shared | --preferred] [--focused] [--matrix]
-import { FIGHTERS, MAX_TECH_LEVEL, RARITY, RELICS, SCHOOLS, TECHS, spellUnlocked } from '../js/data.js';
+import { FIGHTERS, RARITY, RELICS, SCHOOLS, TECHS, spellUnlocked } from '../js/data.js';
 import { addSchoolPoints, quick, rng } from '../js/sim.js';
 
 const samples = Number(process.argv[2] ?? 32), seed = Number(process.argv[3] ?? 7123);
@@ -33,7 +33,7 @@ function build(hero, stage, sample, roll) {
   let gold = stage.cards * RARITY[1].cost;
   for (let i = 0; gold >= RARITY[1].cost; i++) {
     const school = focused ? (i % 5 === 4 ? secondary : primary) : (i % 4 === 0 ? primary : null);
-    const pool = catalog.filter(t => RARITY[t.r].cost <= gold && (techs[t.id] || 0) < MAX_TECH_LEVEL && spellUnlocked({ schoolPoints }, t));
+    const pool = catalog.filter(t => RARITY[t.r].cost <= gold && (techs[t.id] || 0) < t.max && spellUnlocked({ schoolPoints }, t));
     const options = school && pool.filter(t => t.schools.includes(school));
     const t = pick(options?.length ? options : pool, rand);
     techs[t.id] = (techs[t.id] || 0) + 1;
@@ -46,7 +46,7 @@ function build(hero, stage, sample, roll) {
     if (!relics.includes(id)) relics.push(id);
   }
   const talents = Array.from({ length: stage.talents }, () => gear() < .5 ? 0 : 1);
-  return { fighter: hero.id, round: stage.round, techs, schoolPoints, relics, talents, awake: stage.round >= 14 && (focused || sample % 4 < 2), ai: .4 };
+  return { fighter: hero.id, sch: active, round: stage.round, techs, schoolPoints, relics, talents, awake: stage.round >= 14 && (focused || sample % 4 < 2), ai: .4 };
 }
 
 const random = rng(seed);

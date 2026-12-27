@@ -5,25 +5,48 @@ svg.emblem,.hb-head .hb-meta svg.emblem {
   border:1px solid var(--school); border-radius:34%; stroke-width:2;
 }
 .hb-head>svg.emblem { width:46px; height:46px; padding:6px }
+.ic.seal {
+  --rim:color-mix(in srgb,var(--c) 68%,white);
+  background:radial-gradient(ellipse at 38% 24%,color-mix(in srgb,var(--school) 46%,#10151f),#0b121d 95%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 68%,#141821);
+}
+.ic.seal>svg {
+  display:block; width:100%; height:100%; padding:0;
+  color:color-mix(in srgb,var(--school) 44%,white); stroke-width:2.2;
+}
+.ic.seal:has(.lv)>svg { height:86% }
+.ic.seal .lv { gap:1px; bottom:7%; left:10%; right:10% }
+.ic.seal .lv i { height:3px; box-shadow:0 0 0 1px #ffffff33 }
 .shop .card[data-school] small { white-space:normal }
 .school-gain {
-  display:inline-block; color:color-mix(in srgb,var(--school) 55%,white);
+  display:inline-block; max-width:100%; color:color-mix(in srgb,var(--school) 55%,white);
 }
 .school-gain .emblem { width:1.25em; height:1.25em; margin-right:2px }
 .school-gain i { white-space:nowrap }
-.shop .card[data-school] .tx { min-width:0; max-height:100%; overflow:auto; scrollbar-width:thin }
-#school-preview { max-height:calc(100dvh - 16px); overflow:hidden }
+.shop .card[data-school] .tx { min-width:0; max-width:100%; max-height:100%; overflow:auto; scrollbar-width:thin; overflow-wrap:anywhere }
+.shop .card[data-school] p { display:block; overflow:visible }
+@media(min-width:1024px) and (min-height:640px) {
+  .shop .card[data-school] .tx { max-height:clamp(116px,22dvh,242px) }
+}
+@media(max-width:1023px),(max-height:639px) {
+  .shop .cards { grid-template-rows:repeat(5,minmax(min-content,1fr)); overflow-y:auto; scrollbar-width:thin }
+  .shop .cards .card { height:auto; min-height:48px }
+  .shop .card[data-school] .tx { overflow:visible; max-height:none }
+}
+#school-preview>div>span:not(.ic) { min-width:0 }
 #school-preview>div .emblem { width:1.1em; height:1.1em; margin:0 0 0 4px }
 @media(max-height:600px) {
   #school-preview>div { padding:1px }
   #school-preview .ic { width:22px; height:22px }
 }
 .schools [data-preview] { grid-template-columns:minmax(0,1fr) auto }
-.schools b { display:flex; align-items:center; white-space:nowrap }
+.schools b { display:flex; align-items:center; overflow-wrap:anywhere }
 .schools strong { justify-self:end }
 .schools small { justify-self:end }
 .schools .steps { grid-column:1/2 }
 .schools .fav { margin-left:2px; font-size:12px }
+.stt:has(span:nth-child(5)) { gap:3px }
+.stt:has(span:nth-child(5)) span { padding:3px 5px; font-size:12px }
 .hero-loading {
   position:absolute; display:flex; align-items:center; gap:8px; margin-top:6px;
   background:#0b131df5; color:var(--gold); padding:5px 10px; border-radius:9px;

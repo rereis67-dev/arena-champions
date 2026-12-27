@@ -45,15 +45,19 @@
 }
 .steps i { flex:1; height:6px; background:#ffffff26; border-radius:2px }
 #school-preview {
-  position:fixed; z-index:30; pointer-events:none; width:min(350px,100vw - 16px);
+  position:fixed; z-index:30; pointer-events:auto; width:min(350px,100vw - 16px);
+  max-height:calc(100dvh - 16px); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
   background:#0b131dfc; color:white; border:1px solid #b29461; border-radius:12px;
   padding:10px; box-shadow:0 6px 24px #000b; font-size:15px; line-height:1.1;
 }
 #school-preview header,#school-preview>div { display:flex; align-items:center; gap:6px }
-#school-preview header { color:var(--gold); font-size:18px; font-weight:bold }
+#school-preview header {
+  position:sticky; top:-10px; z-index:1; background:#0b131d; padding:6px 0;
+  color:var(--gold); font-size:18px; font-weight:bold;
+}
 #school-preview header small,#school-preview b { margin-left:auto; white-space:nowrap }
 #school-preview p { margin:4px 0; font-size:14px }
-#school-preview>div { padding:3px; border-top:1px solid #ffffff1f }
+#school-preview>div { padding:3px; border-top:1px solid #ffffff1f; overflow-wrap:anywhere }
 #school-preview .ic { width:29px; height:29px; flex:none }
 #school-preview small { display:block; color:#c7d1de; font-size:12px }
 #school-preview b { color:#bdcbd6; font-size:13px }

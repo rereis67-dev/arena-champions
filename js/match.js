@@ -1,5 +1,5 @@
 // Матч: 8 участников, лавка приёмов, золото, опыт, реликвии, ставки. Состояние — чистый JSON.
-import { TECHS, TECH, FIGHTERS, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, MAX_TECH_LEVEL, SCHOOLS, TIER, spellUnlocked } from './data.js';
+import { TECHS, TECH, FIGHTERS, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, SCHOOLS, TIER, spellUnlocked } from './data.js';
 import { EVENTS, MODES, mastery } from './meta.js';
 import { RUNES, RUNE, LANDS } from './runes.js';
 import { rng, Fight, odds, schoolCounts, pointsFromLevels, addSchoolPoints } from './sim.js';
@@ -8,6 +8,8 @@ export const XP = [0, 4, 8, 14, 22, 32];       // опыт до следующе
 export const SHOP = 5, REROLL = 1, XP_COST = 4, MAX_RANK = 6, LIFE = 100;
 export const CUBE_COST = RARITY[1].cost;
 const FLAT = ['nail', 'medal']; // реликвии без ступеней
+const legacySchools = { butcher: 'injury', wall: 'shield', shadow: 'crit', brazier: 'fury', snake: 'poison', storm: 'ultimate', pack: 'attack', chain: 'frost' };
+const schoolKey = s => legacySchools[s] || s;
 const playerFirst = pair => pair[1] === 0 && !pair[2] ? [0, pair[0]] : pair;
 const NAMES = ['Одрик', 'Хальма', 'Бес', 'Рутгар', 'Ясень', 'Скорна', 'Тихий', 'Велена', 'Гнат', 'Ирма', 'Корвус', 'Дол'];
 
@@ -15,32 +17,28 @@ export class Match {
   constructor(data) {
     Object.assign(this, data);
     if (this.pairs) this.pairs = this.pairs.map(playerFirst);
+    if (this.sch) this.sch = [...new Set(this.sch.map(schoolKey).filter(s => SCHOOLS[s]))];
     for (const p of this.players || []) {
-      if (!p.schoolPoints) p.schoolPoints = pointsFromLevels(p.techs);
-      else if (!this.splitSchools) {
-        // Старые сохранения не различают золотые покупки и два отдельных уровня.
-        const points = p.schoolPoints;
-        for (const [id, level] of Object.entries(p.techs)) {
-          const t = TECH[id];
-          if (t.school === 'evasion') {
-            const moved = Math.min(points.shadow || 0, level * RARITY[t.r].points);
-            points.shadow = (points.shadow || 0) - moved;
-            points.evasion = (points.evasion || 0) + moved;
-          }
-          if (t.secondary) points[t.secondary] = (points[t.secondary] || 0) + level;
-        }
+      for (const id in p.techs) if (!TECH[id]) {
+        p.gold += 3 * p.techs[id];
+        delete p.techs[id];
       }
+      const points = {};
+      for (const [key, n] of Object.entries(p.schoolPoints ?? pointsFromLevels(p.techs))) {
+        const s = schoolKey(key);
+        if (SCHOOLS[s]) points[s] = (points[s] || 0) + n;
+      }
+      p.schoolPoints = points;
       // В старой лавке могут остаться карты закрытой редкости, даже под замком.
       let pool;
       p.shop?.forEach((id, i) => {
-        if (!id || (TECH[id].schools.some(s => this.sch.includes(s)) && spellUnlocked(p, TECH[id]))) return;
+        if (!id || (TECH[id]?.schools.some(s => this.sch.includes(s)) && spellUnlocked(p, TECH[id]))) return;
         pool ??= this.spellPool(p);
         p.shop[i] = pool.length ? pool[this.int(pool.length)].id : null;
         if (p.lux === i) p.lux = -1;
       });
       if (p.rune === 'rare' && !this.spellPool(p, { min: 2 }).length) p.rune = null;
     }
-    this.splitSchools = true;
   }
   static create(fighter, seed = (Math.random() * 2 ** 31) | 0, o = {}) {
     const mode = o.mode || 'full', q = mode !== 'full', life = MODES[mode].life, lg = o.lg ?? 2, ml = mastery(o.xp || 0).l;
@@ -70,7 +68,7 @@ export class Match {
   shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = this.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   get me() { return this.players[0]; }
   alive() { return this.players.filter(p => p.life > 0); }
-  build(p) { return { fighter: p.fighter, techs: p.techs, schoolPoints: p.schoolPoints, relics: p.relics, rt: p.rt, buff: p.buff, talents: p.tal, awake: p.aw, round: this.round, env: this.env, land: this.land, ai: p.id ? .12 + .12 * (this.lg ?? 2) : .4, will: p.ml >= 6 ? 1 : 0, aura: p.ml >= 3 }; }
+  build(p) { return { fighter: p.fighter, sch: this.sch, wins: p.wins, culls: p.culls, techs: p.techs, schoolPoints: p.schoolPoints, relics: p.relics, rt: p.rt, buff: p.buff, talents: p.tal, awake: p.aw, round: this.round, env: this.env, land: this.land, ai: p.id ? .12 + .12 * (this.lg ?? 2) : .4, will: p.ml >= 6 ? 1 : 0, aura: p.ml >= 3 }; }
 
   // --- руны: на каждом третьем обновлении лавки, с 10-го раунда — на каждом втором
   main(p) {
@@ -83,7 +81,7 @@ export class Match {
 
   spellPool(p, { school, min = 1, cube = false } = {}) {
     return TECHS.filter(t => t.schools.some(s => this.sch.includes(s)) && (!school || t.schools.includes(school))
-      && t.r >= min && spellUnlocked(p, t) && (p.techs[t.id] || 0) < MAX_TECH_LEVEL
+      && t.r >= min && spellUnlocked(p, t) && (p.techs[t.id] || 0) < t.max
       && (!cube || !p.shop.includes(t.id)));
   }
   buyCube(p) {
@@ -103,17 +101,17 @@ export class Match {
     p.shop = Array.from({ length: SHOP }, () => pool.length ? pool[this.int(pool.length)].id : null);
     // золотая карта: даёт сразу два уровня за обычную цену
     if (!p.ran && !f.min && !f.school) { p.rune = null; if (++p.rc % (this.round < 10 ? 3 : 2) === 0) { const c = RUNES.filter(r => !r.can || r.can(this, p)); p.rune = c[this.int(c.length)].id; } }
-    p.lux = -1; if (this.rand() < (p.ml >= 8 ? .2 : .1) * (this.land === 'smithy' ? 2 : 1)) { const i = this.int(SHOP), id = p.shop[i]; if (id && (p.techs[id] || 0) <= MAX_TECH_LEVEL - 2) p.lux = i; }
+    p.lux = -1; if (this.rand() < (p.ml >= 8 ? .2 : .1) * (this.land === 'smithy' ? 2 : 1)) { const i = this.int(SHOP), id = p.shop[i]; if (id && (p.techs[id] || 0) <= TECH[id].max - 2) p.lux = i; }
   }
   canBuy(p, i) {
     const id = p.shop[i]; if (!id) return 'пусто';
     if (!spellUnlocked(p, TECH[id])) return 'школа закрыта';
     if (p.gold < this.cost(p, id)) return 'мало золота';
-    if ((p.techs[id] || 0) >= MAX_TECH_LEVEL) return 'предел';
+    if ((p.techs[id] || 0) >= TECH[id].max) return 'предел';
     return '';
   }
   learn(p, id, levels = 1) {
-    p.techs[id] = Math.min(MAX_TECH_LEVEL, (p.techs[id] || 0) + levels);
+    p.techs[id] = Math.min(TECH[id].max, (p.techs[id] || 0) + levels);
     addSchoolPoints(p.schoolPoints, TECH[id]);
   }
   buy(p, i) { if (this.canBuy(p, i)) return false; const id = p.shop[i]; p.gold -= this.cost(p, id); this.learn(p, id, p.lux === i ? 2 : 1); if (p.lux === i) p.lux = -1; p.shop[i] = null; return true; }
@@ -176,9 +174,11 @@ export class Match {
       res.push({ id: p.id, won, foe, d, pity });
     };
     if (this.trial) {
-      this.alive().forEach((p, i) => { const f = duels[i].fight.run(); apply(p, f.winner === 0, -1, f.f[1].hp / f.f[1].max); });
+      this.alive().forEach((p, i) => { const f = duels[i].fight.run(); p.culls = f.f[0].culls; apply(p, f.winner === 0, -1, f.f[1].hp / f.f[1].max); });
     } else this.pairs.forEach(([a, b, ghost], i) => {
       const A = this.players[a], B = this.players[b], f = duels[i].fight.run();
+      A.culls = f.f[0].culls;
+      if (!ghost) B.culls = f.f[1].culls;
       const w = f.winner, hp = f.f[w].hp / f.f[w].max;
       if (this.bet && this.feature && this.feature[0] === a && this.feature[1] === b) { this.bet.won = this.bet.side === w; this.bet.pay = this.bet.won ? Math.max(this.bet.sum + 1, Math.round(this.bet.sum * this.bet.k)) : 0; this.me.gold += this.bet.pay; }
       A.lastFoe = b; apply(A, w === 0, b, hp); if (!ghost) { B.lastFoe = a; apply(B, w === 1, a, hp); }

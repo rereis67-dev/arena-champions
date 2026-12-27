@@ -8,6 +8,21 @@ const chapters = {
   techs: 'Приёмы', schools: 'Школы', heroes: 'Герои', relics: 'Реликвии',
   runes: 'Руны', lands: 'Земли', events: 'События',
 };
+export const schoolNotes = {
+  attack: 'Скорость атаки определяет частоту обычных ударов.',
+  evasion: 'Уклонение снижает физический урон на 60% до бонусов. От чистого урона уклониться нельзя.',
+  crit: 'Обычный крит наносит 150% физического урона. Чистый урон не бывает критическим.',
+  health: 'При нулевом здоровье герой погибает. Мастерство школы ускоряет срабатывание её периодических приёмов.',
+  healing: 'Лечение восстанавливает здоровье. Если школа не выбрана для матча, лечение слабее на 30%.',
+  ultimate: 'Когда энергия заполнена, герой автоматически применяет коронный приём.',
+  poison: 'Каждая доза яда наносит 1 урон раз в секунду. После срабатывания исчезает 30% яда.',
+  frost: 'Иней замедляет атаки и набор энергии, гасит пыл. Каждую секунду тает 30% инея.',
+  shield: 'Каждая единица заслона снижает получаемый урон на 1. После срабатывания исчезает 30% заслона. Заслон и уязвимость погашают друг друга. Обычный щит героя отдельно поглощает урон.',
+  injury: 'Каждая единица уязвимости увеличивает получаемый урон на 1. После срабатывания исчезает 30% уязвимости. Уязвимость и заслон погашают друг друга.',
+  ward: 'Призванный страж берёт на себя половину урона и атакует каждые 1,5 с. Базовое здоровье — 100, атака — 20.',
+  fury: 'Пыл ускоряет атаки и набор энергии, гасит иней. Каждую секунду исчезает 30% пыла.',
+  chaos: 'При накоплении 100 очков разлада враг получает 60 урона до бонусов, а счётчик обнуляется.',
+};
 const normalize = s => s.toLowerCase().replaceAll('ё', 'е').trim();
 const tierName = i => TIERN[i] || 'I';
 const options = data => Object.entries(data).map(([id, x]) => `<option value="${id}">${x.name}</option>`).join('');
@@ -62,21 +77,24 @@ export function handbook({ open, ic, pt, g }) {
       if (words.every(w => haystack.includes(w))) results.push(card(...fields));
     }
     if (chapter === 'techs') {
+      const cap = RARITY[rarity.value]?.max ?? MAX_TECH_LEVEL;
+      if (+level.value > cap) level.value = cap;
+      for (const option of level.options) option.disabled = +option.value > cap;
       for (const t of TECHS) {
         if (!t.schools.some(fits) || (rarity.value && +rarity.value !== t.r)) continue;
-        const r = RARITY[t.r], own = p?.techs[t.id], lv = +level.value;
+        const r = RARITY[t.r], own = p?.techs[t.id], lv = Math.min(t.max, +level.value);
         const names = t.schools.map(schoolName).join(' / ');
         const gain = `+${r.points} очк.${t.schools.length > 1 ? ' каждой школе' : ''}`;
-        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ${r.cost} зол. · ${gain}${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}${t.schools.every(absent) ? ' · вне матча' : ''}`,
-          techText(t, lv), own ? `Изучено · ур. ${own}` : '', SCHOOLS[t.school].color);
+        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ур. ${lv}/${t.max} · ${r.cost} зол. · ${gain}${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}${t.schools.every(absent) ? ' · вне матча' : ''}`,
+          techText(t, lv), own ? `Изучено · ур. ${own}/${t.max}` : '', SCHOOLS[t.school].color);
       }
     } else if (chapter === 'schools') {
       for (const [id, s] of Object.entries(SCHOOLS)) {
         const points = p?.schoolPoints[id] || 0, active = schoolTier(id, points);
         const bonuses = s.at.map((at, i) => `<div class="hb-bonus"><b>${at}</b>
-          <span>Ур. ${i + 1}: ${s.text.replace('{0}', s.bonus[i])}${active === i + 1 ? ' <strong>· активно</strong>' : ''}</span></div>`).join('');
+          <span>Ур. ${i + 1}: ${s.bonus[i]}${active === i + 1 ? ' <strong>· активно</strong>' : ''}</span></div>`).join('');
         add(emblem(id), s.name,
-          p ? `${schoolProgress(s, points)} · ур. ${active}${absent(id) ? ' · вне шестёрки' : ''}` : 'Очки школы и бонусы', bonuses, '', s.color);
+          p ? `${schoolProgress(s, points)} · ур. ${active}${absent(id) ? ' · вне шестёрки' : ''}` : 'Очки школы и бонусы', schoolNotes[id] + bonuses, '', s.color);
       }
     } else if (chapter === 'heroes') {
       for (const f of FIGHTERS) {
@@ -105,7 +123,7 @@ export function handbook({ open, ic, pt, g }) {
     find('[role=status]').textContent = `${chapters[chapter]} · ${results.length}`;
     list.innerHTML = results.join('') || '<p>Ничего не найдено. Измените запрос или сбросьте фильтры.</p>';
     find('.hb-rule')?.remove();
-    if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">Для матча выбираются шесть школ из десяти. Двойной приём доступен, если выбрана хотя бы одна из его школ. ${SCHOOL_RULE}</p>`);
+    if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">Для матча выбираются шесть школ из ${Object.keys(SCHOOLS).length}. Двойной приём доступен, если выбрана хотя бы одна из его школ. ${SCHOOL_RULE}</p>`);
     panel.parentElement.scrollTop = 0;
   }
 

@@ -1,25 +1,32 @@
 // Интерфейс и ход игры
-import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, MAX_TECH_LEVEL, FIGHTERS, FIGHTER, FOES, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, heroText, heroK, techText as tt, relicText, TIERN, num } from './data.js';
+import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, heroText, heroK, techText as tt, relicText, TIERN, num } from './data.js';
 import { RUNE, LAND } from './runes.js';
-import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST } from './match.js?v=balance1';
-import { handbook, schoolProgress } from './handbook.js?v=balance1';
-import { emblem } from './emblems.js';
+import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST } from './match.js?v=sects1';
+import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=sects1';
+import { emblem, techIcon } from './emblems.js';
 import { schoolTier, HEAT_AT, makeFighter } from './sim.js';
 import { Stage, BASE } from './stage.js?v=duel2';
 import { loadModel } from './rig.js';
 import { fullTextures } from './materials.js';
 import * as audio from './audio.js';
 import { ORDERS, EVENTS, MODES, LEAGUES, STEP, PERKS, MASTER_MAX, ACH, ACH_XP, leagueOf, mastery, blank, today, finish } from './meta.js';
-const $ = s => document.querySelector(s), ui = $('#ui'), modal = $('#modal'), KEYS = [...[...TECHS.filter(t => t.i == null), ...RELICS].map(t => t.id), ...FIGHTERS.flatMap(f => [f.id + 0, f.id + 1, f.id + 2])];
+const $ = s => document.querySelector(s), ui = $('#ui'), modal = $('#modal');
+// Первые 40 ячеек старого атласа отведены под прежний набор приёмов.
+const KEYS = [...RELICS.map(t => t.id), ...FIGHTERS.flatMap(f => [f.id + 0, f.id + 1, f.id + 2])];
 // второй лист иконок: рисованные способности
-const IC2 = { guard_: 33, fury_: 43, focus_: 46, cassius0: 2, cassius1: 0, cassius2: 3, eira0: 5, eira1: 6, eira2: 7, morok0: 9, morok1: 10, morok2: 11, hagor0: 14, hagor1: 15, hagor2: 12, lucius0: 17, lucius1: 18, lucius2: 19, saira0: 21, saira1: 22, saira2: 23, valdemar0: 26, valdemar1: 25, valdemar2: 27, aurelia0: 30, aurelia1: 29, aurelia2: 31, moloch1: 28, moloch2: 32, torvin0: 39, ren2: 35, liel2: 47, gortak1: 34, selis1: 37, coin: 40, sandals: 42, ...Object.fromEntries(TECHS.filter(t => t.i != null).map(t => [t.id, t.i])) };
+const IC2 = { guard_: 33, fury_: 43, focus_: 46, cassius0: 2, cassius1: 0, cassius2: 3, eira0: 5, eira1: 6, eira2: 7, morok0: 9, morok1: 10, morok2: 11, hagor0: 14, hagor1: 15, hagor2: 12, lucius0: 17, lucius1: 18, lucius2: 19, saira0: 21, saira1: 22, saira2: 23, valdemar0: 26, valdemar1: 25, valdemar2: 27, aurelia0: 30, aurelia1: 29, aurelia2: 31, moloch1: 28, moloch2: 32, torvin0: 39, ren2: 35, liel2: 47, gortak1: 34, selis1: 37, coin: 40, sandals: 42 };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('iron-sand-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('iron-sand-' + k, JSON.stringify(v)); } catch { } }, del(k) { try { localStorage.removeItem('iron-sand-' + k); } catch { } } };
 const opt = Object.assign({ blood: true, sfx: .8, music: .5, speed: 1, mode: 'quick' }, store.get('opt', {}));
 const lite = new URLSearchParams(location.search).get('lite') === '1';
 const prof = Object.assign(blank(), store.get('prof', {})), keep = () => store.set('prof', prof), dayHero = () => FIGHTERS[today() * 7 % FIGHTERS.length].id;
 Object.assign(audio.vol, { sfx: opt.sfx, music: opt.music });
 let stage, g = null, screen = '', sel = store.get('sel', 'hagor'), fight = null; if (!FIGHTER[sel]) sel = 'hagor';
-const ic = (id, lv, cls = '', c = '') => { const j = typeof id === 'number' ? id : IC2[id], i = j ?? KEYS.indexOf(id), [C, N] = j == null ? [10, 9] : [8, 6]; return `<span class="ic ${j == null ? '' : 'i2'} ${cls}" style="background-position:${(i % C) / (C - 1) * 100}% ${Math.floor(i / C) / (N - 1) * 100}%;${c ? `--c:${c}` : ''}">${lv ? `<span class="lv">${[1, 2, 3, 4].map(k => `<i class="${k <= lv ? 'f' : ''}"></i>`).join('')}</span>` : ''}</span>`; };
+function ic(id, lv, cls = '', c = '') {
+  if (TECH[id]) return techIcon(TECH[id], lv, cls, c);
+  const j = typeof id === 'number' ? id : IC2[id], i = j ?? (40 + KEYS.indexOf(id));
+  const [C, N] = j == null ? [10, 9] : [8, 6];
+  return `<span class="ic ${j == null ? '' : 'i2'} ${cls}" style="background-position:${(i % C) / (C - 1) * 100}% ${Math.floor(i / C) / (N - 1) * 100}%"></span>`;
+}
 const pt = id => `<span class="pt" style="background-image:url(${BASE}ui/${id}.jpg)"></span>`;
 const bar = (c, k, t = '') => `<span class="bar ${c}"><i style="width:${Math.max(0, Math.min(100, k * 100))}%"></i>${t ? `<em>${t}</em>` : ''}</span>`;
 const nb = s => s.replace(/(\d%?) (с|м|атаки|здоровья|брони|яда|ожога|холода)(?![а-яё])/g, '$1\u00a0$2'), techText = (...a) => nb(tt(...a));
@@ -33,7 +40,7 @@ const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('
 const ban = (t, sub = '', c = '#ffe2a0', ms = 1900) => { const e = $('#ban'); e.innerHTML = `<b>${t}</b>${sub ? `<span>${sub}</span>` : ''}`; e.style.setProperty('--c', c); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(ban.t); ban.t = setTimeout(() => e.classList.remove('on'), ms); };
 const esv = k => `<svg viewBox="0 0 24 24">${EVENTS[k].i}</svg>`;
 // старые сохранения: дописываем поля, которых тогда не было
-const restore = d => { const ro = d.offers?.find(o => o.t === 'relic'); if (ro) { d.relicOffer = ro.ids; d.relicK = ro.k; } d.relicK ??= 0; d.sch = (d.sch || Object.keys(SCHOOLS)).filter(s => SCHOOLS[s]); d.landOffer ??= null; if (!LAND[d.land]) d.land = null; d.mode ??= 'full'; d.lg ??= 2; d.life0 ??= 100; d.env ??= null; d.rev ??= -1; for (const q of d.players) { q.aw ??= 0; delete q.tac; delete q.hab; q.lux ??= -1; q.ml ??= 0; q.free ??= 0; q.rt ??= {}; q.buff ??= {}; q.rc ??= 0; q.disc ??= 0; q.ran ??= 0; if (!RUNE[q.rune]) q.rune = null; for (const id in q.techs) if (!TECH[id]) { q.gold += 3 * q.techs[id]; delete q.techs[id]; } q.shop = q.shop.map(id => (TECH[id] ? id : null)); if (!q.shop[q.lux]) q.lux = -1; } const m = new Match(d); m.me.fighter && FIGHTER[m.me.fighter].name; return m; };
+const restore = d => { const ro = d.offers?.find(o => o.t === 'relic'); if (ro) { d.relicOffer = ro.ids; d.relicK = ro.k; } d.relicK ??= 0; d.sch ??= Object.keys(SCHOOLS); d.landOffer ??= null; if (!LAND[d.land]) d.land = null; d.mode ??= 'full'; d.lg ??= 2; d.life0 ??= 100; d.env ??= null; d.rev ??= -1; for (const q of d.players) { q.aw ??= 0; delete q.tac; delete q.hab; q.lux ??= -1; q.ml ??= 0; q.free ??= 0; q.rt ??= {}; q.buff ??= {}; q.rc ??= 0; q.disc ??= 0; q.ran ??= 0; if (!RUNE[q.rune]) q.rune = null; if (!q.shop[q.lux]) q.lux = -1; } const m = new Match(d); m.me.fighter && FIGHTER[m.me.fighter].name; return m; };
 const save = () => g && !g.over ? store.set('run', { ...g }) : store.del('run');
 function pads() { // какая часть экрана свободна от панелей
   const W = innerWidth, H = innerHeight, p = { l: 0, r: 0, t: 0, b: 0 }, r = q => $(q)?.getBoundingClientRect(), side = W > 820 || H < 520;
@@ -109,7 +116,7 @@ const catalog = Object.fromEntries(Object.keys(SCHOOLS).map(s => [s, TECHS.filte
 const inMatch = t => !g || t.schools.some(s => g.sch.includes(s));
 const schoolLabels = t => t.schools.map(s => emblem(s) + SCHOOLS[s].name).join(' / ');
 const bookButton = `<button class="b book-btn" data-a="book" aria-label="Справочник" title="Справочник"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Справочник</span></button>`;
-const bonusText = (S, tier) => S.text.replaceAll('{0}', S.bonus[tier - 1]);
+const bonusText = (S, tier) => S.bonus[tier - 1];
 function schoolRail(combat = false) {
   const { techs, schoolPoints: points } = g.me;
   const schools = [...new Set([...g.sch, ...Object.keys(points).filter(s => points[s] > 0)])];
@@ -118,7 +125,7 @@ function schoolRail(combat = false) {
     const hint = tier ? bonusText(S, tier) : 'Нет бонуса';
     const steps = S.at.map(at => `<i class="${xp >= at ? 'filled' : ''}"></i>`).join('');
     const spells = catalog[s].filter(t => techs[t.id]).map(t => {
-      const level = techs[t.id], name = `${t.name} · ур. ${level}/${MAX_TECH_LEVEL} · ${t.schools.map(k => SCHOOLS[k].name).join(' / ')}`;
+      const level = techs[t.id], name = `${t.name} · ур. ${level}/${t.max} · ${t.schools.map(k => SCHOOLS[k].name).join(' / ')}`;
       const icon = ic(t.id, 0, '', RARITY[t.r].color) + `<em>${level}</em>`;
       return combat ? `<span class="learned-spell" title="${name}">${icon}</span>`
         : `<button class="learned-spell${t.id === fresh ? ' new' : ''}" data-a="tech:${t.id}" title="${name}" aria-label="${name}">${icon}</button>`;
@@ -146,14 +153,15 @@ function schoolPreview(button) {
     ${schoolSpells(s, p.techs).map(t => {
       const lv = p.techs[t.id] || 0;
       const rarity = RARITY[t.r];
-      const status = lv ? `Ур. ${lv}/${MAX_TECH_LEVEL}` : !inMatch(t) ? 'Вне матча' : tier < rarity.unlock ? `С ур. ${rarity.unlock}` : 'Не изучен';
+      const status = lv ? `Ур. ${lv}/${t.max}` : !inMatch(t) ? 'Вне матча' : tier < rarity.unlock ? `С ур. ${rarity.unlock}` : `Ур. 0/${t.max}`;
       const other = t.schools.find(k => k !== s);
       return `<div class="${lv ? 'known' : ''}">${ic(t.id)}<span style="color:${rarity.color}">${t.name}${other ? emblem(other) : ''}<small>${rarity.name} · +${rarity.points}${other ? ` обеим · ${SCHOOLS[other].name}` : ''}</small></span><b>${status}</b></div>`;
     }).join('')}`;
   ui.append(tip);
-  button.setAttribute('aria-describedby', tip.id);
   const r = button.getBoundingClientRect(), w = tip.offsetWidth;
-  tip.style.left = `${r.left >= w + 16 ? r.left - w - 8 : Math.min(r.right + 8, innerWidth - w - 8)}px`;
+  if (Math.max(r.left, innerWidth - r.right) < w + 8) return tip.remove(); // На узком экране список открывается нажатием.
+  button.setAttribute('aria-describedby', tip.id);
+  tip.style.left = `${r.left >= w + 8 ? r.left - w : r.right}px`;
   tip.style.top = `${Math.max(8, Math.min(r.top, innerHeight - tip.offsetHeight - 8))}px`;
 }
 function hidePreview() {
@@ -161,19 +169,32 @@ function hidePreview() {
   ui.querySelector('[aria-describedby="school-preview"]')?.removeAttribute('aria-describedby');
 }
 for (const event of ['pointerover', 'focusin', 'pointerout', 'focusout']) ui.addEventListener(event, e => {
-  const button = e.target.closest('[data-preview]');
+  const button = e.target.closest('[data-preview], #school-preview');
   if (!button || button.contains(e.relatedTarget) || e.pointerType === 'touch') return;
+  if (button.id === 'school-preview') {
+    if (event === 'pointerout') hidePreview();
+    return;
+  }
+  if (event === 'pointerout' && e.relatedTarget?.closest?.('#school-preview')) return;
   hidePreview();
   if ((event === 'pointerover' || event === 'focusin') && modal.hidden) schoolPreview(button);
 });
 ui.addEventListener('click', hidePreview);
-ui.addEventListener('scroll', hidePreview, true);
+ui.addEventListener('scroll', e => { if (e.target.id !== 'school-preview') hidePreview(); }, true);
 addEventListener('resize', hidePreview);
-addEventListener('keydown', e => { if (e.key === 'Escape') hidePreview(); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') hidePreview();
+  const tip = $('#school-preview');
+  if (!tip || !e.target.matches?.('[aria-describedby="school-preview"]')) return;
+  if (e.key === 'PageDown' || e.key === 'PageUp') {
+    e.preventDefault();
+    tip.scrollBy(0, (e.key === 'PageDown' ? 1 : -1) * (tip.clientHeight - 48));
+  }
+});
 function offer(p, id, i) {
   if (!id) return '<div class="card sold">Куплено</div>';
   const t = TECH[id], r = RARITY[t.r], own = p.techs[id] || 0;
-  const no = g.canBuy(p, i), gold = p.lux === i, to = Math.min(MAX_TECH_LEVEL, own + (gold ? 2 : 1));
+  const no = g.canBuy(p, i), gold = p.lux === i, to = Math.min(t.max, own + (gold ? 2 : 1));
   const benefits = [];
   const gains = t.schools.map(s => {
     const S = SCHOOLS[s], xp = p.schoolPoints[s] || 0, tier = schoolTier(s, xp + r.points);
@@ -181,9 +202,9 @@ function offer(p, id, i) {
     if (unlock) benefits.push(`${S.name} · ур. ${tier}: ${bonusText(S, tier)}`);
     return `<span class="school-gain" style="--school:${S.color}">${emblem(s)}${S.name} +${r.points}${unlock ? ` <i>→ ур. ${tier}</i>` : ''}</span>`;
   }).join(' ');
-  const change = own === MAX_TECH_LEVEL ? 'макс.' : own || gold ? `ур. ${to}` : '';
+  const change = own >= t.max ? 'макс.' : own || gold ? `ур. ${to}/${t.max}` : '';
   return `<button class="card ${own ? 'up' : ''} ${gold ? 'lux' : ''} ${no ? 'no' : ''} ${benefits.length ? 'unlock' : ''}" data-a="buy:${i}" data-school="${t.schools.join(' ')}" style="--c:${r.color}" title="${[r.name, gold && 'Золотая карта', ...benefits, no].filter(Boolean).join(' · ')}">
-    ${ic(id, own || gold ? to : 0, '', SCHOOLS[t.school].color)}<span class="tx"><span class="rarity">${r.name}</span><b>${t.name}${gold ? ' ★' : ''} ${change}</b><small>${gains}</small><p>${techText(t, to)}</p></span>
+    ${ic(id, to, '', r.color)}<span class="tx"><span class="rarity">${r.name}</span><b>${t.name}${gold ? ' ★' : ''} ${change}</b><small>${gains}</small><p>${techText(t, to)}</p></span>
     <span class="g ${p.gold < g.cost(p, id) ? 'poor' : ''}">${g.cost(p, id)}</span>${kb(i + 1)}</button>`;
 }
 function prep(first) {
@@ -373,10 +394,28 @@ async function watch(index) {
   }
 }
 let tense = 0;
-const STAT = f => { const S = (v, c, t, n) => v ? [c, t, n] : 0; return [S(f.guardT > 0, '#8fc4ff', 'щит'), S(f.furyT > 0, '#ff8a5c', 'ярость'), S(f.frozenT > 0, '#8fe0ff', 'заморожен'), S(f.stoneT > 0, '#c9c9bd', 'камень'), S(f.silT > 0, '#ff9a5a', 'немота'), S(f.stunT > 0 && !(f.frozenT > 0) && !(f.stoneT > 0), '#ffe066', 'оглушён'), S(f.spinT > 0, '#ffc060', 'вихрь'), S(f.bleed >= 1, '#ff6a5a', 'кровь', f.bleed), S(f.burnS >= 1, '#ff9440', 'ожог', f.burnS), S(f.poisonS >= 1, '#8fe04a', 'яд', f.poisonS), S(f.chillS >= 1 && !(f.frozenT > 0), '#8fe0ff', 'холод', f.chillS), S(f.slowT > 0, '#8fb8c4', 'медленнее'), S(f.base.id === 'azkar' && f.stack >= 1, '#ff5a50', 'души', f.stack), S(f.base.id === 'gortak' && f.stack >= 1, '#b4d860', 'плоть', f.stack), S(f.base.id === 'cassius' && f.stack >= 1, '#ffb060', 'строй', f.stack), S(f.windT > 0, '#ffe08a', 'ветер')].filter(Boolean).slice(0, 5); };
+function STAT(f) {
+  const S = (v, c, t, n) => v ? [c, t, n] : 0;
+  const injury = f.injury + f.permInjury, barrier = f.barrier + f.permBarrier;
+  return [
+    S(f.guardT > 0, '#8fc4ff', 'щит'), S(f.furyT > 0, '#ff8a5c', 'ярость'),
+    S(f.frozenT > 0, '#8fe0ff', 'заморожен'), S(f.stoneT > 0, '#c9c9bd', 'камень'),
+    S(f.silT > 0, '#ff9a5a', 'немота'), S(f.stunT > 0 && !(f.frozenT > 0) && !(f.stoneT > 0), '#ffe066', 'оглушён'),
+    S(f.spinT > 0, '#ffc060', 'вихрь'), S(f.bleed >= 1, '#ff6a5a', 'кровь', f.bleed),
+    S(f.burnS >= 1, '#ff9440', 'ожог', f.burnS), S(f.poisonS >= 1, '#8fe04a', 'яд', f.poisonS),
+    S(f.frost >= 1, '#8fe0ff', 'иней', f.frost), S(f.fury >= 1, '#ff985a', 'пыл', f.fury),
+    S(injury >= 1, '#ff98ca', 'уязвимость', injury), S(barrier >= 1, '#ffd8a0', 'заслон', barrier),
+    S(f.wards.length, '#ffafbf', 'стражи', f.wards.length), S(f.chaos >= 1, '#d6a4ff', 'разлад', f.chaos),
+    S(f.chillS >= 1 && !(f.frozenT > 0), '#8fe0ff', 'холод', f.chillS), S(f.slowT > 0, '#8fb8c4', 'медленнее'),
+    S(f.base.id === 'azkar' && f.stack >= 1, '#ff5a50', 'души', f.stack),
+    S(f.base.id === 'gortak' && f.stack >= 1, '#b4d860', 'плоть', f.stack),
+    S(f.base.id === 'cassius' && f.stack >= 1, '#ffb060', 'строй', f.stack), S(f.windT > 0, '#ffe08a', 'ветер'),
+  ].filter(Boolean);
+}
 const abilitySlots = { ability0: 0, ability1: 1, hook: 0, helix: 0, spin: 0, freeze: 0, static: 0 };
 const effectNames = { bleed: 'Кровотечение', burn: 'Ожог', poison: 'Яд', leech: 'Вампиризм', regen: 'Регенерация' };
 function sourceInfo(base, key) {
+  if (key === 'ward' || key === 'chaos') return [SCHOOLS[key].name, emblem(key)];
   const card = TECH[key] || RELIC[key];
   if (card) return [card.name, ic(key)];
   if (key === 'attack') return ['Удары', '<svg viewBox="0 0 24 24"><path d="M8 14 18 4l3-1-1 4L10 17M5 12l7 7M4 20l4-4"/></svg>'];
@@ -578,20 +617,19 @@ function tech(id) {
   const p = g.me, t = TECH[id], l = p.techs[id];
   const links = t.schools.map(s => `<button class="school-link" data-a="school:${s}">${emblem(s)}${SCHOOLS[s].name} · ${schoolProgress(SCHOOLS[s], p.schoolPoints[s])}</button>`).join(' / ');
   open(`<div class="li">${ic(id, l, '', SCHOOLS[t.school].color)}<div><h2>${t.name}</h2>${links}, ${RARITY[t.r].name.toLowerCase()}</div></div>
-    <h3>Уровни</h3>${Array.from({ length: MAX_TECH_LEVEL }, (_, i) => i + 1).map(k => `<div class="li"><b style="color:${k === l ? 'var(--gold)' : 'var(--dim)'}">${k}</b><p style="${k === l ? 'color:#fff' : ''}">${techText(t, k)}</p><span></span></div>`).join('')}
+    <h3>Уровни · ${l}/${t.max}</h3>${Array.from({ length: t.max }, (_, i) => i + 1).map(k => `<div class="li"><b style="color:${k === l ? 'var(--gold)' : 'var(--dim)'}">${k}</b><p style="${k === l ? 'color:#fff' : ''}">${techText(t, k)}</p><span></span></div>`).join('')}
     <p>При продаже очки и бонусы школ сохраняются.</p>
     <div class="end"><button class="b" data-a="sell:${id}">Продать за <span class="g">${g.sellPrice(p, id)}</span></button></div>`);
 }
 function scout(id) {
   const q = g.players[id], f = FIGHTER[q.fighter], rival = q !== g.me;
-  const stats = p => {
-    const f = makeFighter(g.build(p), 0);
-    return { ...f, healingBonus: f.bonus('healing') };
-  };
+  const stats = p => makeFighter(g.build(p), 0);
   const mine = stats(g.me), m = rival ? stats(q) : mine;
   const rows = [['max', 'Здоровье'], ['atk', 'Атака'], ['armor', 'Броня'], ['crit', 'Крит', '%'], ['dodge', 'Уклонение', '%']];
-  if (m.healingBonus || mine.healingBonus) rows.push(['healingBonus', 'Бонус лечения', '%']);
+  if (m.healFlat || mine.healFlat) rows.push(['healFlat', 'Бонус лечения']);
   if (m.shieldS || mine.shieldS) rows.push(['shieldS', 'Щит на старте']);
+  if (m.barrier || mine.barrier) rows.push(['barrier', 'Заслон на старте']);
+  if (m.chaos || mine.chaos) rows.push(['chaos', 'Разлад на старте']);
   const comparison = rows.map(([key, label, unit = '']) => {
     const a = Math.round(mine[key]), b = Math.round(m[key]), diff = a - b;
     return `<tr><th scope="row">${label}</th><td>${a}${unit}</td>${rival ? `<td>${b}${unit}</td>
@@ -599,10 +637,9 @@ function scout(id) {
   }).join('');
   const schools = Object.entries(q.schoolPoints).sort((a, b) => b[1] - a[1]).map(([s, count]) => {
     const S = SCHOOLS[s], tier = schoolTier(s, count), next = S.at[tier];
-    const effect = i => S.text.replaceAll('{0}', S.bonus[i]);
     return `<div class="scout-school" style="border-color:${S.color}">
-      <p><b>${emblem(s)}${S.name} · ${schoolProgress(S, count)} · ур. ${tier}</b> — ${tier ? effect(tier - 1) : 'бонус не активен'}</p>
-      <p>${next ? `При ${next} очк.: ${effect(tier)}` : 'Максимальный бонус'}</p></div>`;
+      <p><b>${emblem(s)}${S.name} · ${schoolProgress(S, count)} · ур. ${tier}</b> — ${tier ? bonusText(S, tier) : 'бонус не активен'}</p>
+      <p>${next ? `При ${next} очк.: ${bonusText(S, tier + 1)}` : 'Максимальный бонус'}</p></div>`;
   }).join('');
   open(`<div class="li">${pt(q.fighter)}<div><h2>${q.name}</h2><p>${f.name}. ${f.role}. Ранг ${q.rank}, побед ${q.wins}, серия ${q.streak > 0 ? '+' : ''}${q.streak}</p></div><b class="g">${q.gold}</b></div>
     <table class="scout-stats"><thead><tr><th>До боя</th><th>Вы</th>${rival ? '<th>Враг</th><th>У вас ±</th>' : ''}</tr></thead><tbody>${comparison}</tbody></table>
@@ -620,16 +657,16 @@ function school(s) {
   const list = schoolSpells(s, p?.techs).map(t => {
     const lv = p?.techs[t.id], offered = p?.shop.includes(t.id);
     return `<div class="li">${ic(t.id, lv || 0, '', S.color)}<p><b style="color:${RARITY[t.r].color}">${t.name}.</b> ${techText(t, lv || 1)}
-      <span class="learned ${lv ? 'known' : ''}">${[lv ? `Изучено · ур. ${lv}/${MAX_TECH_LEVEL}` : 'Не изучен', RARITY[t.r].name, t.schools.length > 1 && schoolLabels(t), !inMatch(t) ? 'Вне матча' : tier < RARITY[t.r].unlock && `С ур. школы ${RARITY[t.r].unlock}`, offered && 'В лавке'].filter(Boolean).join(' · ')}</span></p>
+      <span class="learned ${lv ? 'known' : ''}">${[lv ? `Изучено · ур. ${lv}/${t.max}` : `Не изучен · ур. 0/${t.max}`, RARITY[t.r].name, t.schools.length > 1 && schoolLabels(t), !inMatch(t) ? 'Вне матча' : tier < RARITY[t.r].unlock && `С ур. школы ${RARITY[t.r].unlock}`, offered && 'В лавке'].filter(Boolean).join(' · ')}</span></p>
       <b class="g">${p ? g.cost(p, t.id) : RARITY[t.r].cost}</b></div>`;
   });
   const hero = FIGHTER[p?.fighter || sel];
-  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ур. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · рекомендуемая школа. ${hero.affinity}</p>` : ''}<p class="lead">${SCHOOL_RULE} Действует только старший бонус.${g && !g.sch.includes(s) ? ' Школа вне шестёрки: доступны только общие приёмы со школами матча.' : ''}</p>${bonuses.join('')}<h3>Приёмы школы</h3>${list.join('')}`);
+  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ур. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · рекомендуемая школа. ${hero.affinity}</p>` : ''}<p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} Действует только старший бонус.${g && !g.sch.includes(s) ? ' Школа вне шестёрки: доступны только общие приёмы со школами матча.' : ''}</p>${bonuses.join('')}<h3>Приёмы школы · ${list.length}</h3>${list.join('')}`);
 }
 let bs = 0, bn = 1; function bet() { if (g.bet) { const q = g.players[g.feature[g.bet.side]]; open(`<h2>Ставка сделана</h2><p>${g.bet.sum} на бойца ${q.name}, коэффициент ${num(g.bet.k)}. Итог узнаете после своего боя.</p>${endb}`); return; } const o = g.odds(), mx = g.maxBet(); bn = Math.max(1, Math.min(bn, mx)); open(`<h2>Ставки</h2><p class="lead">Пока вы дерётесь, на соседней арене идёт этот бой. Можно поставить до ${g.maxBet()}.</p><div class="rel" style="grid-template-columns:1fr 1fr">${g.feature.map((id, i) => { const q = g.players[id]; return `<button data-a="side:${i}" class="${bs === i ? 'on' : ''}">${pt(q.fighter)}<b>${q.name}</b><p>${FIGHTER[q.fighter].name}, выплата ×${num(o[i])}</p></button>`; }).join('')}</div>${mx < 1 ? '<p style="margin-top:12px">Не хватает золота.</p>' : `<label class="row" style="margin-top:12px"><span>Сумма: <b class="g" id="bv">${bn}</b></span><input id="bn" type="range" min="1" max="${mx}" value="${bn}"></label>`}<div class="end"><button class="b go" data-a="putbet" ${mx < 1 ? 'disabled' : ''}>Поставить</button></div>`); }
 const RULES = Object.fromEntries([['Герой', 'У каждого две способности, коронный приём, сильная сторона и слабость. Коронный приём срабатывает, когда копится энергия.'], ['Таланты', 'На рангах 2, 4 и 6 выбирайте: закрыть слабость или усилить сильное.'], ['Пробуждение', `С ранга ${AWAKE_RANK} за ${AWAKE_COST} золота усиливает коронный приём героя. Покупается в дереве талантов.`], ['Порывы', 'Герой применяет их в бою сам. Щит под коронный приём врага отражает его, Ярость ускоряет удары, Воля приближает свой коронный приём.'], ['События', 'С третьего раунда бой может пройти под кровавой луной, в грозу или тумане. Событие видно до боя.'], ['Лига', 'Место в матче двигает вас по лигам. Опыт героя открывает ему награды.'],
-  ['Приёмы', 'Покупайте приёмы в лавке. Каждая повторная покупка повышает уровень приёма, всего уровней четыре. Золотая карта даёт сразу два уровня. Двойной приём доступен, если в матч попала хотя бы одна из его школ. У него один общий уровень.'],
-  ['Школы', 'В матче выбираются шесть школ из десяти. ' + SCHOOL_RULE + ' Уровни школы открываются на 1, 4, 10, 20 и 40 очках. Звездой отмечена любимая школа героя. Дробь показывает очки и ближайший порог.'],
+  ['Приёмы', `Повторная покупка повышает уровень приёма. Максимум: ${Object.values(RARITY).map(r => `${r.name.toLowerCase()} — ${r.max}`).join(', ')}. Золотая карта даёт сразу два уровня в пределах максимума. Двойной приём доступен, если в матч попала хотя бы одна из его школ. У него один общий уровень.`],
+  ['Школы', `В матче выбираются шесть школ из ${Object.keys(SCHOOLS).length}. ${SCHOOL_RULE} Уровни школы открываются на 1, 4, 10, 20 и 40 очках. Звездой отмечена любимая школа героя. Дробь показывает очки и ближайший порог.`],
   ['Земля', 'Перед первым раундом все голосуют за бонус на весь матч. Ваш голос считается за два.'], ['Руны', 'Иногда появляются в лавке после обновления. Дают небольшую помощь, одна покупка за раунд.'], ['Ранг', 'Открывает таланты и пробуждение. Число изученных приёмов не ограничено. Растёт сам и за золото.'], ['Золото', 'За каждые 10 накопленных — плюс 1 в раунд, до 5. Серии побед и поражений тоже приносят золото.'], ['Поражение', 'Отнимает здоровье и возвращает до 4 золота. Когда здоровье кончится, вы выбываете. Победа над тем, кто вас бил, — реванш и 2 золота.'], ['Испытания', 'Раунды 1, 2, 7 и 13 — против лесных чудовищ. После 2, 7 и 13 раунда выбираете реликвию, поздние сильнее.'], ['Жара', `После ${HEAT_AT}-й секунды боя арена жжёт обоих всё сильнее, лечение слабеет.`]]), RG = [['Бой', ['Герой', 'Порывы', 'События', 'Жара']], ['Сборка', ['Приёмы', 'Школы', 'Таланты', 'Пробуждение', 'Ранг', 'Руны']], ['Матч', ['Золото', 'Поражение', 'Испытания', 'Земля', 'Лига']]];
 function help(first) { if (first) { open(`<h2>Три вещи перед боем</h2><p class="lead">Восемь героев, один победитель. Герои дерутся сами.</p><div class="li">${ic(g.me.shop.find(Boolean))}<p><b style="color:#fff">Собирайте приёмы.</b> Одинаковые поднимают уровень, приёмы одной школы дают бонус.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">Изучите соперника.</b> Нажмите на его портрет перед боем, чтобы сравнить характеристики и приёмы.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">Выбирайте таланты.</b> На рангах 2, 4 и 6 можно закрыть слабость героя или усилить сильное.</p><span></span></div><div class="end"><button class="b" data-a="help">Все правила</button><button class="b go" data-a="close">Понятно</button></div>`); return; } open(`<h2>Правила</h2><p class="lead">Восемь героев, один победитель. Герои дерутся сами. В бою можно переключаться между дуэлями в меню «Смотреть». Ваш бой продолжится.</p>${RG.map(([n, L], i) => `<details ${i ? '' : 'open'}><summary>${n}</summary>${L.map(a => `<div class="li"><b>${a}</b><p>${RULES[a]}</p></div>`).join('')}</details>`).join('')}<h3>Школы</h3><div class="seg">${Object.entries(SCHOOLS).map(([k, s]) => `<button class="b" data-a="school:${k}" style="color:color-mix(in srgb,${s.color} 65%,#fff)">${s.name}</button>`).join('')}</div>`); }
 function opts() { open(`<h2>Настройки</h2><h3>Графика</h3><div class="sg">${[['low', 'Простая'], ['mid', 'Средняя'], ['high', 'Высокая']].map(([k, n]) => `<button class="b ${stage.quality === k ? 'on' : ''}" data-a="q:${k}">${n}</button>`).join('')}</div><h3>Кровь</h3><div class="sg"><button class="b ${opt.blood ? 'on' : ''}" data-a="blood:1">Показывать</button><button class="b ${opt.blood ? '' : 'on'}" data-a="blood:0">Скрыть</button></div><h3>Звук</h3><label class="row"><span>Эффекты</span><input id="vs" type="range" min="0" max="1" step=".05" value="${opt.sfx}"></label><label class="row"><span>Музыка</span><input id="vm" type="range" min="0" max="1" step=".05" value="${opt.music}"></label><div class="end">${g && screen === 'prep' ? '<button class="b" data-a="quit">Сдаться и выйти</button>' : ''}<button class="b" data-a="help">Правила</button></div>`); }
@@ -638,7 +675,7 @@ modal.addEventListener('input', e => { const v = +e.target.value; if (e.target.i
 function purchased(id, bonusCard = false, cube = false) {
   const t = TECH[id], level = g.me.techs[id];
   fresh = id;
-  const messages = cube ? [`${RARITY[t.r].name} · ${t.name} · ур. ${level}`] : [];
+  const messages = cube ? [`${RARITY[t.r].name} · ${t.name} · ур. ${level}/${t.max}`] : [];
   for (const s of t.schools) {
     const S = SCHOOLS[s], points = g.me.schoolPoints[s], tier = schoolTier(s, points);
     if (tier > schoolTier(s, points - RARITY[t.r].points)) messages.push(`${S.name} · ур. ${tier} · ${bonusText(S, tier)}`);
