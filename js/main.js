@@ -4,10 +4,10 @@ import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, REL
 import { RUNE, LAND } from './runes.js';
 import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools, baseLoss } from './match.js?v=fixed';
 import { availableHeroes, availableSpell, BAN_RULE } from './data.js';
-import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=languages';
+import { abilityBond, handbook, schoolProgress, schoolNotes } from './handbook.js?v=bonds';
 import { emblem, techIcon } from './emblems.js';
 import { attackPeriod, schoolTier, HEAT_AT, makeFighter } from './sim.js';
-import { Stage, BASE } from './stage.js?v=languages';
+import { Stage, BASE } from './stage.js?v=mobile';
 import { loadModel } from './rig.js';
 import { fullTextures } from './materials.js';
 import * as audio from './audio.js';
@@ -76,6 +76,8 @@ const esv = k => `<svg viewBox="0 0 24 24">${EVENTS[k].i}</svg>`;
 // старые сохранения: дописываем поля, которых тогда не было
 const restore = d => { const ro = d.offers?.find(o => o.t === 'relic'); if (ro) { d.relicOffer = ro.ids; d.relicK = ro.k; } d.relicK ??= 0; d.sch ??= Object.keys(SCHOOLS); d.landOffer ??= null; if (!LAND[d.land]) d.land = null; d.mode ??= 'full'; d.lg ??= 2; d.life0 ??= 100; d.env ??= null; d.rev ??= -1; for (const q of d.players) { q.aw ??= 0; delete q.tac; delete q.hab; q.lux ??= -1; q.ml ??= 0; q.free ??= 0; q.rt ??= {}; q.buff ??= {}; q.rc ??= 0; q.disc ??= 0; q.ran ??= 0; if (!RUNE[q.rune]) q.rune = null; if (!q.shop[q.lux]) q.lux = -1; } const m = new Match(d); m.me.fighter && FIGHTER[m.me.fighter].name; return m; };
 const save = () => g && !g.over ? store.set('run', { ...g }) : store.del('run');
+const phone = matchMedia('(max-width:820px) and (min-height:520px)');
+const shortScreen = matchMedia('(max-height:519px)');
 function pads() { // какая часть экрана свободна от панелей
   const W = innerWidth, H = innerHeight, p = { l: 0, r: 0, t: 0, b: 0 }, r = q => $(q)?.getBoundingClientRect(), side = W > 820 || H < 520;
   const hero = r('.me0');
@@ -83,18 +85,23 @@ function pads() { // какая часть экрана свободна от п
   if (screen === 'prep') {
     const a = r('.shop'), rail = $('.schools');
     const wide = getComputedStyle($('.dock')).display === 'grid';
-    if (wide) {
+    if (phone.matches || shortScreen.matches) {
+      rail.style.bottom = `${H - r('.dock').top + 4}px`;
+      p.t = r('.top').bottom;
+      p.b = H - r('.schools').top;
+      if (shortScreen.matches) p.r = W - a.left;
+    } else if (wide) {
       rail.style.bottom = '';
       p.t = r('.clk').bottom;
       p.l = r('.top').right;
       p.r = W - r('.schools').left;
       p.b = H - a.top;
     } else {
-      const event = r('.evn');
-      rail.style.bottom = `${H - Math.min(hero.top, r('.dock').top, H < 520 && event ? event.top : H) + 6}px`;
+      rail.style.bottom = `${H - Math.min(hero.top, r('.dock').top) + 6}px`;
       p.t = r('.top').bottom - 12;
-      if (side) { p.r = W - a.left; p.l = Math.min(rail.offsetWidth, (W - p.r) * .24); }
-      p.b = H - (side ? hero.top + 26 : r('.dock').top + 6);
+      p.r = W - a.left;
+      p.l = Math.min(rail.offsetWidth, (W - p.r) * .24);
+      p.b = H - hero.top - 26;
     }
   }
   else if (screen === 'pick') { if (side) { p.l = r('.info').right; p.t = 20; if (H < 520) p.r = W - r('.grid').left; else p.b = H - r('.grid').top - 10; } else { p.b = H - r('.info').top + 16; p.t = r('.nm').bottom - 34; } }
@@ -102,7 +109,14 @@ function pads() { // какая часть экрана свободна от п
     p.t = H < 520 ? 44 : 84;
     p.b = H < 520 ? 24 : 70;
     const rail = r('.combat-schools');
-    if (rail?.width) {
+    if (phone.matches) {
+      p.t = r('.tm').bottom;
+      p.b = H - r('.spectators').top;
+    } else if (shortScreen.matches) {
+      p.l = r('.spectators').right;
+      p.b = H - r('.ctl').top;
+      ui.style.setProperty('--controls-end', `${r('.ctl').right + 6}px`);
+    } else if (rail?.width) {
       p.l = r('.spectators').right;
       p.r = W - rail.left;
     }
@@ -119,7 +133,10 @@ function pick() {
     const f = FIGHTER[sel], L = LEAGUES[leagueOf(prof.lp)], mm = mastery(prof.h[sel]), md = opt.mode, dh = FIGHTER[dayHero()];
     ui.innerHTML = `<section class="pick" style="--h:${f.c}"><header><h1>${tr('Арена чемпионов', 'Arena Champions')}</h1><span class="seg"><button class="b lgb" data-a="prof" style="--c:${L.c}" aria-label="${tr('Профиль: лига', 'Profile: league')} ${L.name}, ${prof.lp} ${tr('очков', 'points')}"><i></i><span>${L.name}<small>${prof.lp}</small></span></button><claude-share></claude-share>${languageButton}${bookButton}<button class="b sq" data-a="help" aria-label="${tr('Правила', 'Rules')}">${svg.book}</button><button class="b sq" data-a="opts" aria-label="${tr('Настройки', 'Settings')}">${svg.gear}</button></span></header>
     <div class="nm"><h2>${f.name}<button class="b" data-a="hero">${tr('О герое', 'Hero details')}</button></h2><p>${f.title}</p><p class="role">${f.role}${prof.h[sel] ? ` · ${tr('мастерство', 'mastery')} ${mm.l}` : ''}</p><button class="affinity" data-a="school:${f.love[0]}" title="${f.affinity}">${emblem(f.love[0])}${tr('Любимая школа', 'Favorite school')}: ${SCHOOLS[f.love[0]].name}</button></div>
-    <div class="info p"><div class="abs">${[0, 1, 2].map(i => { const a = abil(f, i); return `<button data-a="abil:${i}" class="ab ${a.ult ? 'u' : ''}">${ic(f.id + i)}<span><b>${a.name}</b><p>${a.d}</p></span></button>`; }).join('')}</div>
+    <div class="info p"><div class="abs">${[0, 1, 2].map(i => {
+      const a = abil(f, i), hint = `${tr('Показать связь со школой', 'Show school link')}: ${SCHOOLS[f.love[0]].name}`;
+      return `<button data-a="abil:${i}" class="ab ${a.ult ? 'u' : ''}" title="${hint}" aria-label="${a.name} · ${hint}"><span class="bond-icon">${ic(f.id + i)}${emblem(f.love[0])}</span><span><b>${a.name}</b><p>${a.d}</p></span></button>`;
+    }).join('')}</div>
     ${vsw(f)}${stats(f)}
     <button class="b tt" data-a="tree">${svg.tree}${tr('Таланты', 'Talents')}</button></div>
     <div class="grid">${FIGHTERS.map(x => {
@@ -232,7 +249,7 @@ addEventListener('keydown', e => {
     tip.scrollBy(0, (e.key === 'PageDown' ? 1 : -1) * (tip.clientHeight - 48));
   }
 });
-function offer(p, id, i) {
+function offer(p, id, i, preview = false) {
   if (!id) return `<div class="card sold">${tr('Куплено', 'Purchased')}</div>`;
   const t = TECH[id], r = RARITY[t.r], own = p.techs[id] || 0;
   const no = g.canBuy(p, i), gold = p.lux === i, levels = gold ? 2 : 1;
@@ -246,8 +263,15 @@ function offer(p, id, i) {
     return `<span class="school-gain${unlock ? ' gain-tier' : ''}" style="--school:${S.color}" title="${label}">${emblem(s)}<span>${label}</span></span>`;
   }).join(' ');
   const change = own >= t.max ? `${tr('макс', 'max')}.` : `${tr('ур', 'lv')}. ${to}/${t.max}`;
+  if (preview) {
+    open(`<div class="li hd">${ic(id, 0, '', r.color)}<div><h2>${t.name}${gold ? ' ★' : ''}</h2>${r.name} · ${change}</div></div>
+      <p class="lead">${techText(t, to)}</p><div class="offer-gains">${gains}</div>
+      ${benefits.map(text => `<p>${text}</p>`).join('')}
+      <div class="end"><button class="b go" data-a="confirmBuy:${i}" ${no ? 'disabled' : ''}>${no || tr('Купить', 'Buy')} <span class="g">${g.cost(p, id)}</span></button></div>`);
+    return;
+  }
   const stars = Array.from({ length: t.max }, (_, j) => `<i class="${j < to ? 'lit' : ''}">★</i>`).join('');
-  return `<button class="card ${own ? 'up' : ''} ${gold ? 'lux' : ''} ${no ? 'no' : ''} ${benefits.length ? 'unlock' : ''}" data-a="buy:${i}" data-school="${t.schools.join(' ')}" style="--c:${r.color}" title="${[r.name, gold && tr('Золотая карта', 'Golden card'), ...benefits, no].filter(Boolean).join(' · ')}">
+  return `<button class="card ${own ? 'up' : ''} ${gold ? 'lux' : ''} ${no ? 'no' : ''} ${benefits.length ? 'unlock' : ''}" data-a="offer:${i}" data-school="${t.schools.join(' ')}" style="--c:${r.color}" title="${[r.name, gold && tr('Золотая карта', 'Golden card'), ...benefits, no].filter(Boolean).join(' · ')}">
     ${ic(id, 0, '', r.color)}
     <span class="tx"><small class="badges">${gains}</small>
       <span class="stars" aria-hidden="true">${stars}</span><span class="rarity">${r.name} · ${change}</span>
@@ -331,11 +355,14 @@ function heroPanel(combat = false) {
 let fresh = null; function drawPrep() {
   const p = g.me, foe = g.trial ? FOES[g.trial] : FIGHTER[g.myFoe().fighter], fid = foe.id, order = [...g.players].sort((a, b) => b.life - a.life || a.place - b.place), next = g.trial ? -1 : g.myFoe().id, ev = EVENTS[g.env], rc = g.rollCost(p), revn = !g.trial && g.rev === next, rn = RUNE[p.rune], L = LAND[g.land];
   const scroll = $('.schools>div')?.scrollTop || 0;
+  const shopScroll = fresh ? $('.shop .cards')?.scrollLeft || 0 : 0;
   const pl8 = q => standing(q, next);
   ui.innerHTML = `<header class="top"><div class="pls">${order.slice(0, 4).map(pl8).join('')}</div><button class="clk" data-a="overview" aria-label="${tr('Обзор матча, раунд', 'Match overview, round')} ${g.round}"><small>${tr('Раунд', 'Round')}</small><b>${g.round}</b><span>${tr('Обзор', 'Overview')}</span></button><div class="pls">${order.slice(4).map(pl8).join('')}</div></header>
   <div class="tools">${g.feature ? `<button class="b ${g.bet ? 'on' : ''}" data-a="bet">${g.bet ? tr('Ставка сделана', 'Bet placed') : tr('Ставки', 'Bets')}</button>` : ''}${L ? `<button class="b sq lnd" data-a="land" aria-label="${tr('Земля', 'Land')}: ${L.name}">${ic(L.i)}</button>` : ''}<button class="b sq" data-a="opts" aria-label="${tr('Настройки и правила', 'Settings and rules')}">${svg.gear}</button></div>
   ${schoolRail()}${g.last?.combat || g.last?.damage ? '<aside class="damage-panel damage-prev"></aside>' : ''}
   <div class="dock">${ev ? `<button class="evn" data-a="event" style="--c:${ev.c}" aria-label="${tr('Событие', 'Event')}: ${ev.name}">${esv(g.env)}<span><b>${ev.name}</b>${ev.d}</span></button>` : ''}
+  <button class="mobile-panel" data-a="panel" aria-expanded="false" aria-label="${tr('Герой и таланты', 'Hero and talents')}">${pt(p.fighter)}<b>${p.rank}</b>
+    <span class="mobile-hit">${emblem('attack')}${g.trial ? 0 : winHit(p)}</span></button>
   ${heroPanel()}
   <section class="shop p"><header><h2>${tr('Лавка', 'Shop')}</h2><button class="g big" data-a="inc" aria-label="${tr('Золото', 'Gold')}: ${p.gold}">${p.gold}</button></header>
   <div class="cards">${p.shop.map((id, i) => offer(p, id, i)).join('')}</div>
@@ -354,6 +381,7 @@ let fresh = null; function drawPrep() {
     bindMeter(previous, fighters, false, true);
   }
   $('.schools>div').scrollTop = scroll;
+  if (phone.matches) $('.shop .cards').scrollLeft = shopScroll;
   if (fresh) $('.school-spells .new')?.scrollIntoView({ block: 'nearest' });
   fresh = null;
 }
@@ -435,6 +463,9 @@ async function watch(index) {
   if (!switching) {
     ui.innerHTML = `<div class="hud"></div><div class="fl"><i></i><u></u></div><div class="fl r"><i></i><u></u></div>${g.env ? `<div class="ev2" style="--c:${EVENTS[g.env].c}">${esv(g.env)}${EVENTS[g.env].name}</div>` : ''}<div class="ctl"><div class="sg" role="group" aria-label="${tr('Скорость боя', 'Battle speed')}">${[1, 2, 4].map(s => `<button class="b ${opt.speed === s ? 'on' : ''}" data-a="speed:${s}">${s}×</button>`).join('')}</div><button class="b" data-a="skip">${tr('Пропустить', 'Skip')}</button></div>`;
     $('.ctl').insertAdjacentHTML('beforeend', `<button class="b" data-a="overview">${tr('Обзор', 'Overview')}</button>`);
+    const details = tr('Детали', 'Details');
+    $('.ctl').insertAdjacentHTML('beforeend', `<button class="b mobile-panel" data-a="panel" aria-expanded="false" aria-label="${details}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m8 10V4m8 16v-7" stroke="currentColor" stroke-width="4"/></svg><span>${details}</span></button>`);
     ui.insertAdjacentHTML('beforeend', fightRoster() + heroPanel(true) + schoolRail(true));
     if (duels.length > 1) {
       ui.insertAdjacentHTML('beforeend', `<label class="watch">${tr('Смотреть', 'Watch')} <select>${duels.map((pair, i) => `<option value="${i}" ${i === index ? 'selected' : ''}>${duelLabel(pair)}</option>`).join('')}</select></label>`);
@@ -468,10 +499,15 @@ async function watch(index) {
   }
 }
 let tense = 0;
+const chargeLabels = {
+  ren: tr('Заточка', 'Edge'), liel: tr('Стрелы', 'Arrows'), torvin: tr('Заряды', 'Charges'),
+  lucius: tr('Заряд', 'Charge'), saira: tr('Перья', 'Feathers'), aurelia: tr('Солнечный свет', 'Sunlight'), hagor: tr('Обороты', 'Spins'),
+};
 function STAT(f) {
   const S = (v, c, t, n) => v ? [c, t, n] : 0;
   const injury = f.injury + f.permInjury, barrier = f.barrier + f.permBarrier;
   return [
+    S(f.charge > 0 && chargeLabels[f.base.id], '#ffe08a', chargeLabels[f.base.id], f.charge),
     S(f.respite?.until, '#82efad', TECH.art99.name),
     S(f.potentUntil > fight.time + 1e-8, '#8fc4ff', TECH.art183.name),
     S(f.sun, '#ffcb69', TECH.art246.name),
@@ -690,8 +726,19 @@ function profw() {
 // ---------- окна
 function open(h, lock) { modal.classList.toggle('in', modal.hidden); modal.innerHTML = `<div class="box" role="dialog" aria-modal="true">${lock ? '' : `<i class="grab"></i><button class="x" data-a="close" aria-label="${tr('Закрыть', 'Close')}">${svg.x}</button>`}${h}</div>`; modal.dataset.lock = lock ? 1 : ''; modal.hidden = false; (modal.querySelector('.end .go') || modal.querySelector('.end .b:last-child') || modal.querySelector('button'))?.focus({ preventScroll: true }); }
 const close = () => { modal.hidden = true; }; const endb = '';
-function herow() { const f = FIGHTER[sel]; open(`<div class="li hd">${pt(f.id)}<div><h2>${f.name}</h2><p>${f.title}. ${f.role}</p></div></div>${[0, 1, 2].map(i => { const a = abil(f, i); return `<div class="li">${ic(f.id + i, 0, i === 2 ? 'ult' : '')}<p><b>${a.name}.</b> ${a.d}</p></div>`; }).join('')}<h3>${tr('Сильное и слабое', 'Strengths and weaknesses')}</h3>${vsw(f)}<h3>${tr('Показатели', 'Stats')}</h3>${stats(f)}`); }
-function abilw(i) { const f = FIGHTER[g ? g.me.fighter : sel], a = abil(f, +i, g?.me.tal); open(`<div class="li hd">${ic(f.id + i, 0, i == 2 ? 'ult' : '')}<div><h2>${a.name}</h2><p>${i == 2 ? tr('Коронный приём, 100 энергии', 'Ultimate, 100 energy') : tr('Способность героя', 'Hero ability')}</p></div></div><p class="lead">${a.d}</p>${i == 2 ? `<div class="li">${ic(f.id + 2, 0, 'ult aw')}<p><b style="color:#ffe7a8">${tr('Пробуждение', 'Awakening')}: ${f.aw.name}.</b> ${nb(f.aw.d)}${g?.me.aw ? ` ${tr('Уже действует', 'Already active')}.` : ` ${tr('Ранг', 'Rank')} ${AWAKE_RANK}, ${AWAKE_COST} ${tr('золота, в дереве талантов', 'gold in the talent tree')}.`}</p><span></span></div>` : ''}${endb}`); }
+function herow() {
+  const p = g?.me, f = FIGHTER[p?.fighter || sel];
+  open(`<div class="li hd">${pt(f.id)}<div><h2>${f.name}</h2><p>${f.title}. ${f.role}</p></div></div>
+    ${[0, 1, 2].map(i => { const a = abil(f, i, p?.tal); return `<div class="li">${ic(f.id + i, 0, i === 2 ? 'ult' : '')}<p><b>${a.name}.</b> ${a.d}</p></div>`; }).join('')}
+    ${abilityBond(f, p)}
+    <h3>${tr('Сильное и слабое', 'Strengths and weaknesses')}</h3>${vsw(f)}<h3>${tr('Показатели', 'Stats')}</h3>${stats(f)}`);
+}
+function abilw(i) {
+  const f = FIGHTER[g ? g.me.fighter : sel], a = abil(f, +i, g?.me.tal);
+  open(`<div class="li hd">${ic(f.id + i, 0, i == 2 ? 'ult' : '')}<div><h2>${a.name}</h2><p>${i == 2 ? tr('Коронный приём, 100 энергии', 'Ultimate, 100 energy') : tr('Способность героя', 'Hero ability')}</p></div></div>
+    <p class="lead">${a.d}</p>${abilityBond(f, g?.me, +i)}
+    ${i == 2 ? `<div class="li">${ic(f.id + 2, 0, 'ult aw')}<p><b style="color:#ffe7a8">${tr('Пробуждение', 'Awakening')}: ${f.aw.name}.</b> ${nb(f.aw.d)}${g?.me.aw ? ` ${tr('Уже действует', 'Already active')}.` : ` ${tr('Ранг', 'Rank')} ${AWAKE_RANK}, ${AWAKE_COST} ${tr('золота, в дереве талантов', 'gold in the talent tree')}.`}</p><span></span></div>` : ''}${endb}`);
+}
 function tree() { const f = FIGHTER[g ? g.me.fighter : sel], t = g?.me.tal || [], fk = g ? g.fork(g.me) : -1, row = i => { const o = c => { const T = f.tal[i][c], st = t[i] === c ? 'on' : t[i] != null ? 'off' : fk === i ? 'can' : ''; return `<button class="${st}" ${fk === i ? `data-a="tal:${i}${c}"` : 'tabindex="-1"'}><b>${T.name}</b><p>${T.d}</p></button>`; }; return `<div class="tr">${o(0)}<span class="n ${g && g.me.rank >= TALENT_RANKS[i] ? 'on' : ''}">${TALENT_RANKS[i]}</span>${o(1)}</div>`; };
   open(`<div class="li hd">${pt(f.id)}<div><h2>${fk >= 0 ? tr('Выберите талант', 'Choose a talent') : tr('Дерево талантов', 'Talent tree')}</h2><p>${f.name}. ${tr('Развилки открываются на рангах', 'Choices unlock at ranks')} ${TALENT_RANKS.join(', ')}</p></div></div><div class="treeb"><button class="aw ${g?.me.aw ? 'on' : g?.canWake(g.me) ? 'can' : ''}" ${g && g.canWake(g.me) ? 'data-a="wake"' : 'tabindex="-1"'}>${ic(f.id + 2, 0, 'ult aw')}<span><b>${tr('Пробуждение', 'Awakening')}: ${f.aw.name}</b><p>${nb(f.aw.d)}</p></span>${g?.me.aw ? '' : `<em>${g && g.canWake(g.me) ? `<span class="g">${AWAKE_COST}</span>` : `${tr('ранг', 'rank')} ${AWAKE_RANK}`}</em>`}</button><div class="cap"><span>${tr('Закрыть слабость', 'Cover a weakness')}</span><span>${tr('Усилить сильное', 'Build on a strength')}</span></div>${[2, 1, 0].map(row).join('')}</div>${fk >= 0 ? `<div class="end"><button class="b" data-a="close">${tr('Решить позже', 'Decide later')}</button></div>` : ''}`); }
 function overviewRelic(p, id) {
@@ -818,6 +865,7 @@ function scout(id) {
     ${q.aw ? `<p style="margin:6px 0"><b style="color:#ffe7a8">${tr('Пробуждён', 'Awakened')}: ${f.aw.name}.</b> ${nb(f.aw.d)}</p>` : ''}${vsw(f)}
     ${schools ? `<h3>${tr('Школы', 'Schools')} · ${q.name}</h3>${schools}` : ''}
     <h3>${tr('Способности', 'Abilities')}</h3>${[0, 1, 2].map(i => { const a = abil(f, i, q.tal); return `<div class="li">${ic(f.id + i)}<p><b style="color:#fff">${a.name}.</b> ${a.d}</p><span></span></div>`; }).join('')}
+    ${abilityBond(f, q)}
     ${q.tal.some(c => c != null) ? `<h3>${tr('Таланты', 'Talents')}</h3>${q.tal.map((c, i) => c == null ? '' : `<div class="li"><b class="tn">${TALENT_RANKS[i]}</b><p><b style="color:#fff">${f.tal[i][c].name}.</b> ${f.tal[i][c].d}</p><span></span></div>`).join('')}` : ''}
     <h3>${tr('Активные приёмы', 'Active spells')}</h3>${Object.entries(q.techs).filter(([id]) => inMatch(TECH[id])).map(([t, l]) => `<div class="li">${ic(t, l, '', SCHOOLS[TECH[t].school].color)}<p><b style="color:#fff">${TECH[t].name}.</b> ${techText(TECH[t], l)}<br>${schoolLabels(TECH[t])}</p><span></span></div>`).join('') || `<p>${tr('Нет активных приёмов', 'No active spells')}.</p>`}
     ${q.relics.length ? `<h3>${tr('Реликвии', 'Relics')}</h3>${q.relics.map(r => `<div class="li">${ic(r)}<p><b style="color:#fff">${RELIC[r].name}.</b> ${RELIC[r].d}</p><span></span></div>`).join('')}` : ''}${endb}`);
@@ -826,6 +874,9 @@ function school(s) {
   const S = SCHOOLS[s], p = g?.me;
   const points = p?.schoolPoints[s] || 0, tier = schoolTier(s, points);
   const banned = g && !g.sch.includes(s);
+  const learned = screen === 'prep' && (phone.matches || shortScreen.matches) ? schoolSpells(s, p.techs)
+    .filter(t => p.techs[t.id] && inMatch(t))
+    .map(t => `<button class="b" data-a="tech:${t.id}">${ic(t.id, p.techs[t.id])}${t.name}</button>`).join('') : '';
   const bonuses = S.at.map((a, i) => `<div class="li ${!banned && i + 1 === tier ? 'current-tier' : ''}"><b>${tr('Ур', 'Lv')}. ${i + 1} · ${a} ${tr('очк', 'pts')}.</b><p>${bonusText(S, i + 1)}</p><strong>${banned ? '' : i + 1 === tier ? tr('Активно', 'Active') : i === tier ? `${tr('Ещё', 'Need')} ${a - points}` : ''}</strong></div>`);
   const list = schoolSpells(s, p?.techs).map(t => {
     const lv = p?.techs[t.id], offered = p?.shop.includes(t.id);
@@ -834,7 +885,10 @@ function school(s) {
       <b class="g">${p ? g.cost(p, t.id) : RARITY[t.r].cost}</b></div>`;
   });
   const hero = FIGHTER[p?.fighter || sel];
-  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ${tr('ур', 'lv')}. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · ${tr('рекомендуемая школа', 'recommended school')}. ${hero.affinity}</p>` : ''}<p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} ${tr('Действует только старший бонус', 'Only the highest bonus applies')}.${g && !g.sch.includes(s) ? ` ${tr('Школа закрыта до конца матча', 'Banned for the rest of the match')}.` : ''}</p>${bonuses.join('')}<h3>${tr('Приёмы школы', 'School spells')} · ${list.length}</h3>${list.join('')}`);
+  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ${tr('ур', 'lv')}. ${tier}</h2>
+    ${learned ? `<h3>${tr('Изученные приёмы', 'Learned spells')}</h3><div class="school-owned">${learned}</div>` : ''}
+    ${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · ${tr('рекомендуемая школа', 'recommended school')}. ${hero.affinity}</p>${abilityBond(hero, banned ? null : p)}` : ''}
+    <p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} ${tr('Действует только старший бонус', 'Only the highest bonus applies')}.${g && !g.sch.includes(s) ? ` ${tr('Школа закрыта до конца матча', 'Banned for the rest of the match')}.` : ''}</p>${bonuses.join('')}<h3>${tr('Приёмы школы', 'School spells')} · ${list.length}</h3>${list.join('')}`);
 }
 let bs = 0, bn = 1; function bet() { if (g.bet) { const q = g.players[g.feature[g.bet.side]]; open(`<h2>${tr('Ставка сделана', 'Bet placed')}</h2><p>${g.bet.sum} ${tr('на бойца', 'on')} ${q.name}, ${tr('коэффициент', 'odds')} ${num(g.bet.k)}. ${tr('Итог узнаете после своего боя', 'Results appear after your fight')}.</p>${endb}`); return; } const o = g.odds(), mx = g.maxBet(); bn = Math.max(1, Math.min(bn, mx)); open(`<h2>${tr('Ставки', 'Bets')}</h2><p class="lead">${tr('Пока вы дерётесь, на соседней арене идёт этот бой. Можно поставить до', 'This fight happens alongside yours. Bet up to')} ${g.maxBet()}.</p><div class="rel" style="grid-template-columns:1fr 1fr">${g.feature.map((id, i) => { const q = g.players[id]; return `<button data-a="side:${i}" class="${bs === i ? 'on' : ''}">${pt(q.fighter)}<b>${q.name}</b><p>${FIGHTER[q.fighter].name}, ${tr('выплата', 'payout')} ×${num(o[i])}</p></button>`; }).join('')}</div>${mx < 1 ? `<p style="margin-top:12px">${tr('Не хватает золота', 'Not enough gold')}.</p>` : `<label class="row" style="margin-top:12px"><span>${tr('Сумма', 'Amount')}: <b class="g" id="bv">${bn}</b></span><input id="bn" type="range" min="1" max="${mx}" value="${bn}"></label>`}<div class="end"><button class="b go" data-a="putbet" ${mx < 1 ? 'disabled' : ''}>${tr('Поставить', 'Place bet')}</button></div>`); }
 const RULES = Object.fromEntries([[tr('Герой', 'Hero'), `${tr('У каждого две способности, коронный приём, сильная сторона и слабость. Коронный приём срабатывает, когда копится энергия', 'Each hero has two abilities, an ultimate, a strength and a weakness. The ultimate triggers at full energy')}.`], [tr('Таланты', 'Talents'), `${tr('На рангах 2, 4 и 6 выбирайте: закрыть слабость или усилить сильное', 'At ranks 2, 4 and 6, cover a weakness or build on a strength')}.`], [tr('Пробуждение', 'Awakening'), `${tr('С ранга', 'From rank')} ${AWAKE_RANK} ${tr('за', 'for')} ${AWAKE_COST} ${tr('золота усиливает коронный приём героя. Покупается в дереве талантов', 'gold to upgrade your ultimate in the talent tree')}.`], [tr('Порывы', 'Instincts'), `${tr('Герой применяет их в бою сам. Щит под коронный приём врага отражает его, Ярость ускоряет удары, Воля приближает свой коронный приём', 'Heroes use these automatically. Guard parries an incoming ultimate, Rage speeds up attacks and Will brings your ultimate closer')}.`], [tr('События', 'Events'), `${tr('С третьего раунда бой может пройти под кровавой луной, в грозу или тумане. Событие видно до боя', 'Starting in round three, fights may take place under a blood moon, in a storm or in fog. Check the event before battle')}.`], [tr('Лига', 'League'), `${tr('Место в матче двигает вас по лигам. Опыт героя открывает ему награды', 'Your final placement affects league progress. Hero XP unlocks rewards')}.`],
@@ -861,6 +915,13 @@ function purchased(id, bonusCard = false, cube = false) {
   redraw();
 }
 const redraw = () => { drawPrep(); save(); }; const A = {
+  panel: () => {
+    const button = $('.mobile-panel');
+    button.setAttribute('aria-expanded', button.getAttribute('aria-expanded') !== 'true');
+    pads();
+  },
+  offer: i => phone.matches || shortScreen.matches ? offer(g.me, g.me.shop[i], +i, true) : A.buy(i),
+  confirmBuy: i => { close(); A.buy(i); },
   language: changeLanguage,
   watch: i => watch(+i),
   book: () => handbook({ open, ic, pt, g }),

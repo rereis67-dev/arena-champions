@@ -1,0 +1,205 @@
+.mobile-panel { display:none }
+.ctl .mobile-panel svg { display:none }
+.school-owned { display:flex; flex-wrap:wrap; gap:6px }
+.school-owned .ic { width:32px; height:32px }
+.box [data-a^="confirmBuy:"] .g { color:#382005 }
+@media (max-width:820px), (max-height:519px) {
+  #ui {
+    --edge: max(6px,var(--sl),var(--sr));
+    --foot: calc(6px + var(--sb));
+    --strip: 53px;
+  }
+  .mobile-panel { display:flex }
+  .top { padding:calc(5px + var(--st)) var(--edge) 0; gap:5px }
+  .top .pls { min-width:0 }
+  .top .pls button { min-width:0; min-height:44px }
+  #ui .top button.clk { width:46px }
+  .tools { top:calc(56px + var(--st)); left:var(--edge); right:auto; gap:4px }
+  .tools .b { padding:4px; font-size:13px }
+  .tools .lnd .ic { width:36px; height:36px }
+  .dock .mobile-panel {
+    position:fixed; top:calc(56px + var(--st)); right:var(--edge);
+    width:56px; height:60px; border:2px solid var(--gold); border-radius:13px;
+    box-shadow:0 3px 10px #0009; background:#101923;
+  }
+  .mobile-panel .pt { width:100%; height:100%; border-radius:11px }
+  .mobile-panel b {
+    position:absolute; bottom:-4px; left:-5px; border-radius:50%; width:22px;
+    background:var(--gold); color:#101923; line-height:22px; text-align:center;
+  }
+  .mobile-panel .mobile-hit {
+    position:absolute; right:0; top:100%; margin-top:4px; display:flex; align-items:center;
+    background:#0c141cec; padding:2px 6px; border-radius:8px; font-weight:700;
+  }
+  .mobile-hit .emblem { width:18px; height:18px; padding:0 }
+  .dock .mobile-panel::after {
+    content:'⌄'; position:absolute; right:2px; bottom:0; color:white;
+    font:bold 22px/1 sans-serif; text-shadow:0 1px 4px black;
+  }
+  .dock .mobile-panel[aria-expanded=true]::after { content:'×' }
+  .dock:has(.tree.hot) .mobile-panel { box-shadow:0 0 14px 3px var(--gold) }
+  #ui .dock .evn {
+    position:fixed; top:calc(56px + var(--st)); left:auto; right:calc(64px + var(--edge));
+    margin:0; padding:8px; height:44px;
+  }
+  .dock .evn span,#ui .dock .me0 .g2,#ui .dock .me0 .face { display:none }
+  #ui .dock .me0 {
+    display:none; position:fixed; z-index:3; top:calc(164px + var(--st));
+    left:var(--edge); right:var(--edge); max-height:calc(100dvh - 178px - var(--st) - var(--sb));
+    overflow:auto; grid-template-columns:1fr; padding:10px; border-radius:14px!important;
+    border:1px solid var(--ln); box-shadow:0 8px 32px #0009;
+  }
+  #ui .dock .mobile-panel[aria-expanded=true]+.me0 { display:grid }
+  #ui:has(.mobile-panel[aria-expanded=true]) { z-index:3 }
+  .dock .me0 .inv { margin:0 }
+  .dock .me0 .mid { grid-template-columns:minmax(0,1fr) auto }
+  .dock .me0 .skills { gap:2px }
+  .dock .me0 .skills button { min-height:44px }
+  #ui .schools header {
+    display:none; position:fixed; top:calc(118px + var(--st)); right:calc(var(--edge) + 62px);
+    width:auto; height:44px; gap:14px; padding:0 8px; background:#101923;
+  }
+  #ui:has(.dock .mobile-panel[aria-expanded=true]) .schools header { display:flex }
+  #ui .schools,.schools.combat-schools {
+    display:flex; inset:auto var(--edge) var(--foot); width:auto; height:var(--strip);
+    container-type:normal;
+  }
+  #ui .schools>div {
+    width:100%; display:flex; gap:2px; overflow:auto; scrollbar-width:none;
+  }
+  .schools .school-row { flex:1 0 36px }
+  #ui .schools .school-row [data-preview] {
+    height:var(--strip); padding:2px 0; border:1px solid #ffffff38;
+    border-radius:13px; display:flex; flex-direction:column; justify-content:center;
+    gap:2px; background:#0b1422e6;
+  }
+  #ui .schools .school-row .active {
+    background:linear-gradient(color-mix(in srgb,var(--school) 50%,#101923),#101923);
+    border-color:var(--school);
+  }
+  .schools b { font-size:0; position:relative }
+  .schools b .fav { display:block; position:absolute; right:-4px; top:-3px; text-shadow:0 1px 3px black }
+  #ui .schools b .emblem { width:28px; height:28px; margin:0; background:transparent }
+  .schools strong { font-size:13px; line-height:1 }
+  .schools :is(.school-spells,.effect,small,.steps) { display:none }
+  .offer-gains { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
+  .offer-gains .school-gain { font-size:16px; color:var(--school) }
+  .ctl .mobile-panel[aria-expanded=true] { background:var(--gold); color:#101923 }
+  #ui:not(:has(.mobile-panel[aria-expanded=true])) :is(.combat-hero,.damage-live) { display:none }
+}
+
+@media (max-width:820px) and (min-height:520px) {
+  /* Keep the offer rail independent from the controls while swiping. */
+  #ui .dock { max-height:none; padding:0 var(--edge) var(--foot); gap:4px }
+  #ui .dock .shop {
+    display:grid; grid-template-columns:auto 1fr; align-items:center;
+    gap:6px 4px; padding:0; background:none!important;
+  }
+  .dock .shop header { display:flex; padding:0; border-radius:12px; justify-content:center }
+  .shop header h2,.shop .act .roll-label,.shop .act .cube span:not(.g) { display:none }
+  .dock .shop header .g { min-width:44px; min-height:42px; font-size:18px; padding:0 5px }
+  .dock .shop .act.r4 { grid-area:1/2; grid-template-columns:1fr 1fr 1.1fr 42px 42px; gap:3px }
+  .dock .shop .act .b { min-width:0; min-height:44px; width:auto; font-size:14px; padding:0; gap:3px }
+  .shop .act .b svg { width:20px }
+  #ui .shop .cards {
+    grid-column:1/-1; display:flex; overflow:auto hidden; gap:6px;
+    scrollbar-width:none; scroll-snap-type:x mandatory; overscroll-behavior-x:contain;
+  }
+  #ui .shop .cards .card {
+    flex:0 0 calc(31% - 4px); min-width:0; min-height:0;
+    height:clamp(150px,24dvh,218px); display:flex; flex-direction:column;
+    align-items:center; padding:7px 4px 4px; gap:4px; scroll-snap-align:start;
+    text-align:center; background-color:#101923;
+  }
+  #ui .shop .card.sold { justify-content:center; color:var(--mid) }
+  #ui .shop .card .ic { width:clamp(38px,6dvh,56px); height:auto; aspect-ratio:1; flex:none }
+  #ui .shop .card .tx { min-height:0; width:100%; overflow:hidden; flex:1 }
+  .shop .cards .badges { position:absolute; top:4px; left:3px; display:flex; flex-direction:column }
+  .shop .cards .school-gain .emblem { width:21px; height:21px; margin:0 }
+  .shop .cards .school-gain span { display:none }
+  .shop .cards .gain-tier .emblem { border:1px solid var(--gold) }
+  .shop .cards .stars { justify-content:center; font-size:12px; margin:0 0 3px }
+  .shop .cards .card b { display:block; font-size:15px; line-height:1.05 }
+  #ui .shop .cards .card p {
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
+    overflow:hidden; font-size:13px; line-height:1.1;
+  }
+  .shop .cards .card>.g { padding:1px 12px; font-size:16px }
+  .dock .go0 { padding:0; gap:6px; background:none!important }
+  .dock .go0 .go { min-height:46px }
+  .go0 .foe { min-width:0; text-align:left }
+
+  /* Live controls and scouting stay available without obscuring either fighter. */
+  .ctl { bottom:calc(var(--foot) + var(--strip) + 4px); gap:4px; left:var(--edge); right:var(--edge) }
+  .ctl .b { padding:3px 6px; font-size:14px }
+  .ctl .sg .b { min-width:36px; padding:2px }
+  #ui .spectators {
+    inset:auto var(--edge) calc(var(--foot) + var(--strip) + 62px); width:auto;
+  }
+  #ui .spectators .pls { flex-direction:row; gap:4px; padding:2px }
+  #ui .spectators :is(strong,.standing-meta,.duel-state,.pls b) { display:none }
+  #ui .spectators .pls button { flex:1; min-width:0; grid-template-columns:1fr; padding:3px }
+  #ui .spectators .pls .pt { width:100%; height:38px }
+  #ui .spectators .pls em { left:auto; right:3px; padding:2px; border-radius:4px }
+  #ui .combat-hero { bottom:calc(var(--foot) + var(--strip) + 116px); right:var(--edge) }
+  #ui .damage-live { bottom:calc(var(--foot) + var(--strip) + 116px); right:auto; left:var(--edge); width:min(280px,calc(100% - 224px)) }
+  .hud { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .stt { max-height:48px; overflow:auto; pointer-events:auto }
+  .tm { top:calc(110px + var(--st)) }
+  .ev2 { top:calc(145px + var(--st)) }
+}
+@media (max-width:389px) and (min-height:520px) {
+  #ui .combat-hero,#ui .damage-live { width:calc(100% - 2 * var(--edge)); left:var(--edge) }
+  #ui .combat-hero { grid-template-columns:46px 1fr; gap:3px; padding:5px }
+  #ui .combat-hero .face .pt { width:46px; height:48px }
+  #ui .combat-hero .mid { display:flex; justify-content:space-between }
+  .combat-hero .identity { flex-direction:column; justify-content:center }
+  .combat-hero .hero-stats span { flex-direction:row }
+  #ui .damage-live { bottom:var(--panel-bottom); max-height:116px }
+}
+@media (max-height:519px) {
+  #ui { --side:calc(clamp(255px,37vw,314px) + var(--sr) + 12px) }
+  #ui .top,#ui .dock,#ui .schools:not(.combat-schools) { left:var(--edge); right:var(--side) }
+  #ui .top { padding-inline:0 }
+  #ui .shop { width:calc(var(--side) - 12px - var(--sr)); right:calc(6px + var(--sr)); padding:5px }
+  .dock .shop .cards .card p { display:-webkit-box; -webkit-line-clamp:2; overflow:hidden }
+  .shop .cards .school-gain span,.shop .cards .stars { display:none }
+  .shop .cards .school-gain .emblem { width:19px; height:19px }
+  .shop .cards .card .badges { display:flex; margin:0 }
+  #ui .dock { bottom:var(--foot) }
+  #ui .dock .go0 { width:100%; grid-template-columns:1fr 1fr; padding:3px; align-items:center }
+  #ui .dock .mobile-panel { position:relative; inset:auto; flex:none; width:50px; height:48px }
+  #ui .dock .mobile-panel .mobile-hit { top:auto; bottom:0; left:18px; right:auto; padding:0 2px; font-size:12px }
+  .mobile-hit .emblem { width:14px; height:14px; margin-right:1px }
+  .dock .mobile-panel::after { top:0; bottom:auto }
+  #ui .dock .me0 {
+    top:auto; bottom:calc(62px + var(--foot)); right:var(--side);
+    max-height:calc(100dvh - 124px - var(--sb) - var(--st));
+  }
+  #ui .schools header { top:calc(52px + var(--st)); right:var(--side); z-index:4 }
+  #ui .schools .school-row { flex-basis:33px }
+  #ui .schools strong { font-size:12px }
+  #ui .dock .evn { left:auto; right:var(--side); top:calc(54px + var(--st)) }
+  .tools { max-width:calc(100% - var(--side) - 54px); flex-wrap:wrap }
+  #ui .combat-schools { left:auto; width:min(calc(100vw - var(--controls-end,300px) - var(--edge)),340px) }
+  .ctl { bottom:var(--foot); gap:3px; left:var(--edge) }
+  .ctl .b { padding:3px 4px; font-size:13px }
+  .ctl .sg .b { min-width:33px }
+  .combat-hero { bottom:calc(var(--foot) + 58px) }
+  .spectators { bottom:calc(var(--foot) + 60px) }
+  .watch { display:none }
+}
+@media (max-height:519px) and (max-width:660px) {
+  .ctl .mobile-panel svg { display:block; width:20px }
+  .ctl .mobile-panel span { display:none }
+  .ctl .sg .b { min-width:30px }
+  #ui .combat-schools .school-row { flex-basis:31px }
+}
+@media (max-width:820px) and (min-height:520px) and (max-height:720px) {
+  #ui .shop .cards .card { height:132px }
+  #ui .shop .cards .card p { display:none }
+  .shop .cards .card b { font-size:14px }
+}
+@media (min-width:640px) and (max-width:820px) and (min-height:520px) {
+  #ui .shop .cards .card { flex:1 }
+}

@@ -18,13 +18,14 @@
 <link rel="stylesheet" href="css/schools.css?v=languages">
 <link rel="stylesheet" href="css/standings.css?v=winhit">
 <link rel="stylesheet" href="css/draft.css?v=duel2">
-<link rel="stylesheet" href="css/handbook.css">
+<link rel="stylesheet" href="css/handbook.css?v=bonds">
 <link rel="stylesheet" href="css/scout.css">
 <link rel="stylesheet" href="css/economy.css">
 <link rel="stylesheet" href="css/recap.css?v=meter3">
-<link rel="stylesheet" href="css/hero.css?v=stats">
+<link rel="stylesheet" href="css/hero.css?v=bonds">
 <link rel="stylesheet" href="css/shop.css?v=languages">
 <link rel="stylesheet" href="css/overview.css?v=languages">
+<link rel="stylesheet" href="css/mobile.css?v=1">
 </head>
 <body>
 <canvas id="view" aria-label="Арена"></canvas>
@@ -52,26 +53,26 @@
   "./js/emblems.js":"./js/emblems.js?v=spellart",
   "./js/meta.js":"./js/meta.js?v=languages",
   "./js/runes.js":"./js/runes.js?v=languages",
-  "./js/sim.js":"./js/sim.js?v=stats",
+  "./js/sim.js":"./js/sim.js?v=bonds",
   "./js/data.js":"./js/data.js?v=languages",
-  "./js/heroes.js":"./js/heroes.js?v=languages",
+  "./js/heroes.js":"./js/heroes.js?v=bonds",
   "./js/commons.js":"./js/commons.js?v=languages",
   "./js/arts.js":"./js/arts.js?v=languages",
   "./js/rituals.js":"./js/rituals.js?v=languages",
   "./js/schools.js":"./js/schools.js?v=languages"
 }}</script>
 <link rel="modulepreload" href="lib/three.module.min.js">
-<link rel="modulepreload" href="js/stage.js?v=languages">
+<link rel="modulepreload" href="js/stage.js?v=mobile">
 <link rel="modulepreload" href="js/rig.js">
 <link rel="modulepreload" href="js/arena.js">
 <link rel="modulepreload" href="js/fx.js">
 <link rel="modulepreload" href="js/materials.js">
 <link rel="modulepreload" href="js/cape.js">
 <link rel="modulepreload" href="js/data.js?v=languages">
-<link rel="modulepreload" href="js/heroes.js?v=languages">
+<link rel="modulepreload" href="js/heroes.js?v=bonds">
 <link rel="modulepreload" href="js/runes.js?v=languages">
 <link rel="modulepreload" href="js/match.js?v=fixed">
-<link rel="modulepreload" href="js/sim.js?v=stats">
+<link rel="modulepreload" href="js/sim.js?v=bonds">
 <link rel="modulepreload" href="js/meta.js?v=languages">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="preload" as="image" href="assets/tex/ground.webp" crossorigin>
@@ -95,6 +96,6 @@
 <link rel="preload" as="fetch" href="assets/m/p_crystal.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/m/p_anr.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/m/p_and.json" crossorigin>
-<script type="module" src="js/main.js?v=fixed" onerror="document.getElementById('loadt').textContent=document.documentElement.lang === 'en' ? 'Could not load game files. Refresh the page.' : 'Не удалось загрузить файлы игры. Обновите страницу.'"></script>
+<script type="module" src="js/main.js?v=mobile" onerror="document.getElementById('loadt').textContent=document.documentElement.lang === 'en' ? 'Could not load game files. Refresh the page.' : 'Не удалось загрузить файлы игры. Обновите страницу.'"></script>
 </body>
 </html>

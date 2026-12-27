@@ -39,6 +39,24 @@ export function schoolProgress(school, points = 0) {
   return `${points}/${goal}`;
 }
 
+export function abilityBond(f, p, slot) {
+  const id = f.love[0], school = SCHOOLS[id], points = p?.schoolPoints?.[id] || 0;
+  const tier = schoolTier(id, points), effects = f.bond(tier || 1);
+  const next = tier && tier < school.at.length ? f.bond(tier + 1) : null;
+  const status = tier ? `${tr('Активно · ур.', 'Active · Lv.')} ${tier} · ${points} ${tr('очк.', 'pts')}`
+    : tr('Предпросмотр · ур. 1', 'Preview · Lv. 1');
+  const rows = (slot == null ? [0, 1, 2] : [slot]).map(i => `
+    <div class="bond-effect">${slot == null ? `<b>${i === 2 ? f.ult : f.ab[i][0]}:</b> ` : ''}${effects[i]}
+      ${next ? `<div>${tr('Далее при', 'Next at')} ${school.at[tier]} ${tr('очк.', 'pts')}: ${next[i]}</div>` : ''}
+    </div>`).join('');
+  return `<div class="ability-bond" style="--school:${school.color}">
+    <b>${emblem(id)}${tr('Связь со школой', 'School link')}: ${school.name}</b>
+    <div>${status}</div>
+    ${tier ? '' : `<div>${tr('Дополнительные эффекты открываются и усиливаются за очки школы', 'School points unlock and upgrade these extra effects')}: ${school.at.join('/')}</div>`}
+    ${rows}
+    <small>${tr('Значения до применения бонусов школ и других модификаторов.', 'Values shown before school bonuses and other modifiers.')}</small></div>`;
+}
+
 export function handbook({ open, ic, pt, g }) {
   const p = g?.me;
   const absent = id => g?.sch && !g.sch.includes(id);
@@ -103,7 +121,7 @@ export function handbook({ open, ic, pt, g }) {
     } else if (chapter === 'heroes') {
       for (const f of FIGHTERS) {
         const id = f.love[0];
-        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>${tr('Любимая школа', 'Favorite school')}: ${schoolName(id)}${absent(id) ? locked : ''}</b><br>${f.affinity || f.title}`,
+        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>${tr('Любимая школа', 'Favorite school')}: ${schoolName(id)}${absent(id) ? locked : ''}</b><br>${f.affinity || f.title}${abilityBond(f, p?.fighter === f.id && !absent(id) ? p : null)}`,
           p?.fighter === f.id ? tr('Ваш герой', 'Your hero') : '', SCHOOLS[id].color);
       }
     } else if (chapter === 'relics') {

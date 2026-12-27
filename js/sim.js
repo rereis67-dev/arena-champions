@@ -70,6 +70,8 @@ export function makeFighter(build, side) {
   const n = build.schoolPoints ?? pointsFromLevels(techs);
   for (const s in n) if (!build.sch || build.sch.includes(s)) m.tiers[s] = schoolTier(s, n[s]);
   schoolStats(m, build, n);
+  m.bond = m.tiers[base.love?.[0]] || 0;
+  m.charge = 0;
   function apply(source, stat, values, tier = 1) {
     if (!stat) return;
     const { leech, regen, regenPct } = m, before = tier > 1 && { ...m };
@@ -299,6 +301,7 @@ export class Fight {
     const { src } = c;
     const h = Math.max(0, Math.min(c.amount, m.max - m.hp));
     m.hp += h; m.healed += h;
+    if (h && m.hooks.restored) this.call('restored', m, f, h);
     if (src === 'regen') {
       const weights = { ...m.regenSources };
       for (const key in m.regenPctSources) credit(weights, key, m.max * m.regenPctSources[key] / 100);

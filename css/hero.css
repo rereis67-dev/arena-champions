@@ -5,6 +5,16 @@ svg.emblem,.hb-head .hb-meta svg.emblem {
   border:1px solid color-mix(in srgb,var(--school) 60%,#080f1b); border-radius:25%;
 }
 .hb-head>svg.emblem { width:46px; height:46px; padding:6px }
+.bond-icon { position:relative; flex:none }
+.bond-icon .emblem { position:absolute; right:-2px; bottom:-2px; margin:0; width:19px; height:19px }
+.ability-bond {
+  margin:12px 0; padding:10px 12px; border-left:3px solid var(--school);
+  border-radius:8px; background:#0b131d; color:var(--ink);
+  font-size:15px; line-height:1.35; overflow-wrap:anywhere;
+}
+.ability-bond>b { color:color-mix(in srgb,var(--school) 55%,white) }
+.bond-effect { margin-top:7px }
+.bond-effect>div { color:var(--mid); margin-top:2px }
 .ic.seal {
   --rim:color-mix(in srgb,var(--c) 68%,white);
   background:#080f1b url(../assets/ui/spells.webp) 0 0/1400% 1300% no-repeat;
