@@ -232,7 +232,7 @@ export class Match {
     const apply = (p, won, foe, hp) => {
       p.streak = won ? Math.max(1, p.streak + 1) : Math.min(-1, p.streak - 1);
       const cap = lossCap(p.rank);
-      const d = won ? 0 : Math.min(p.life, cap, Math.round(cap * (.6 + .4 * hp) * multiplier));
+      const d = won || this.trial ? 0 : Math.min(p.life, cap, Math.round(cap * (.6 + .4 * hp) * multiplier));
       p.life -= d;
       const pity = d && p.life > 0 ? Math.min(4, Math.ceil(d / 5)) : 0;
       if (won) {
@@ -272,7 +272,16 @@ export class Match {
       if (!p.locked) this.roll(p);
       p.locked = false;
     }
-    if (RELIC_ROUNDS.includes(this.round)) { const k = this.tier(RELIC_ROUNDS.indexOf(this.round)); for (const p of this.alive()) { const o = this.shuffle(RELICS.filter(r => !p.relics.includes(r.id) && !(k && FLAT.includes(r.id))).map(r => r.id)).slice(0, 3); if (p.id === 0) { this.relicOffer = o; this.relicK = k; } else this.give(p, o[this.int(3)], k); } }
+    if (RELIC_ROUNDS.includes(this.round)) {
+      const k = this.tier(RELIC_ROUNDS.indexOf(this.round));
+      for (const { id, won } of res) {
+        const p = this.players[id];
+        const pool = RELICS.filter(r => !p.relics.includes(r.id) && !(k && FLAT.includes(r.id)));
+        const options = this.shuffle(pool.map(r => r.id)).slice(0, won ? 3 : 1);
+        if (id === 0) { this.relicOffer = options; this.relicK = k; }
+        else this.give(p, options[this.int(options.length)], k);
+      }
+    }
     this.round++; this.plan(); this.bots();
     return this.last;
   }
