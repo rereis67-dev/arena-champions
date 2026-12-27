@@ -125,6 +125,7 @@ function pads() { // какая часть экрана свободна от п
 }
 // ---------- выбор бойца
 function pick() {
+  stopShopClock();
   draftSeed = returning?.draftSeed ?? Math.floor(Math.random() * 2 ** 31);
   if (returning?.sel) sel = returning.sel;
   returning = null;
@@ -278,7 +279,35 @@ function offer(p, id, i, preview = false) {
       <b>${t.name}${gold ? ' ★' : ''}</b><p>${techText(t, to)}</p></span>
     <span class="g ${p.gold < g.cost(p, id) ? 'poor' : ''}">${g.cost(p, id)}</span>${kb(i + 1)}</button>`;
 }
+const SHOP_SECONDS = 20;
+let shopTimer;
+function stopShopClock() {
+  clearTimeout(shopTimer);
+  delete modal.dataset.countdown;
+}
+function updateShopClock() {
+  if (screen !== 'prep' || g.over) return;
+  clearTimeout(shopTimer);
+  const now = Date.now();
+  if (!g.shopEndsAt) {
+    // Start only once the opening choices have given way to the shop.
+    if ((!modal.hidden && modal.dataset.lock) || g.repick || g.landOffer || g.relicOffer) return;
+    g.shopEndsAt = now + SHOP_SECONDS * 1000;
+    save();
+  }
+  const remaining = g.shopEndsAt - now, seconds = Math.ceil(remaining / 1000);
+  if (seconds <= 0) {
+    doFight();
+    return;
+  }
+  const shopClock = $('.shop-clock');
+  shopClock.textContent = `${seconds}${tr('с', 's')}`;
+  shopClock.classList.toggle('urgent', seconds <= 5);
+  modal.dataset.countdown = `${tr('До боя', 'Fight in')} · ${shopClock.textContent}`;
+  shopTimer = setTimeout(updateShopClock, remaining - (seconds - 1) * 1000);
+}
 function prep(first) {
+  stopShopClock();
   screen = 'prep'; audio.music(1); fight = null; $('#nums').textContent = '';
   drawPrep();
   setHero(g.me.fighter, 'prep');
@@ -372,7 +401,8 @@ let fresh = null; function drawPrep() {
   ${rn ? `<button class="b sq rnb" data-a="runew" aria-label="${tr('Руна', 'Rune')}: ${rn.name}, ${rn.cost} ${tr('золота', 'gold')}" data-effect="${rn.d}">${ic(rn.i)}<em>${rn.cost}</em></button>`
     : `<button class="b sq rnb" disabled aria-label="${tr('Нет доступной руны', 'No rune available')}">${ic(RUNE.gild.i)}</button>`}</div></section>
   <section class="go0 p"><button class="foe ${revn ? 'rv' : ''}" data-a="${g.trial ? 'trial' : 'scout:' + next}">${pt(fid)}<span><b>${g.trial ? foe.name : g.myFoe().name}</b><small class="hb">${g.trial ? tr('испытание', 'trial') : revn ? tr('реванш: +2 золота', 'revenge: +2 gold') : foe.name}</small></span></button>
-  <button class="b go" data-a="fight">${tr('В бой', 'Fight')}${kb(tr('пробел', 'space'))}</button></section></div>`;
+  <button class="b go" data-a="fight">${tr('Готов', 'Ready')}<span class="shop-clock" role="timer"></span>${kb(tr('пробел', 'space'))}</button></section></div>`;
+  queueMicrotask(updateShopClock);
   pads();
   const previous = $('.damage-prev');
   if (previous) {
@@ -394,7 +424,10 @@ function prepareView(d) {
   }).finally(() => { d.loading = null; });
 }
 function doFight() {
-  if (screen !== 'prep') return;
+  // Bots complete their purchases synchronously in Match.vote / Match.settle.
+  if (screen !== 'prep' || g.over || g.repick || g.landOffer || g.relicOffer) return;
+  delete g.shopEndsAt;
+  stopShopClock();
   close();
   duels = g.duels();
   watch(duels.findIndex(d => d.a === 0));
@@ -485,7 +518,11 @@ async function watch(index) {
   stage.doneSent = false;
   const fl = ui.querySelectorAll('.fl'); hud = [...ui.querySelectorAll('.hud > .f')].map((e, i) => ({ d: e.querySelector('.d'), h: e.querySelector('.h'), s: e.querySelector('.s'), n: e.querySelector('em'), e: e.querySelector('.en i'), st: e.querySelector('.stt'), f: fl[i], fh: fl[i].firstChild, fe: fl[i].lastChild, v: '' }));
   stage.speed = opt.speed;
-  if (!switching) ui.insertAdjacentHTML('beforeend', '<aside class="damage-panel damage-live"></aside>');
+  if (!switching) ui.insertAdjacentHTML('beforeend', '<aside class="damage-panel damage-live"></aside><aside class="fight-totals"></aside>');
+  const totals = $('.fight-totals');
+  totals.innerHTML = `<span>${d.a ? F.f[0].base.name : tr('Вы', 'You')}</span>
+    <span>${tr('Урон', 'Damage')} <b></b></span><span>${tr('Лечение', 'Healing')} <b></b></span>`;
+  hud[0].totals = totals.querySelectorAll('b');
   hud[0].updateMeter = bindMeter($('.damage-live'), F.f, d.a !== 0);
   hud[0].stats = $('.combat-hero .hero-stats');
   hud[0].ownFight = duels.find(pair => pair.a === 0).fight;
@@ -654,6 +691,12 @@ const FP = { x: 0, y: 0 }; let hud = null, hudT = 0; function updHud(dt) {
     hud[0].lastStats = strip;
   }
   hud[0].updateMeter();
+  if (phone.matches || shortScreen.matches) {
+    const [damage, healing] = hud[0].totals;
+    const dealt = String(Math.round(me.damageTotal)), healed = String(Math.round(me.healed));
+    if (damage.textContent !== dealt) damage.textContent = dealt;
+    if (healing.textContent !== healed) healing.textContent = healed;
+  }
 }
 const pool = [], P = { x: 0, y: 0 }; const slot = []; function floatText(i, txt, c, big, dy = 0) { if (!stage.screen(i, P)) return; const e = pool.pop() || document.createElement('span'); e.textContent = txt; e.style.color = c; e.className = big ? 'bg' : ''; $('#nums').append(e); const wd = e.offsetWidth, k0 = big ? Math.min(1.4, (innerWidth - 16) / wd) : 1.1, hw = wd * (big ? k0 / 2 : .55) + 6, x = Math.max(hw, Math.min(innerWidth - hw, P.x + (Math.random() - .5) * 70)), y = P.y + dy; const a = e.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,0) scale(${k0})`, opacity: 1 }, { transform: `translate(${x}px,${y - 26}px) translate(-50%,0) scale(1)`, opacity: 1, offset: .55 }, { transform: `translate(${x}px,${y - 48}px) translate(-50%,0)`, opacity: 0 }], { duration: 900 / Math.max(1, opt.speed * .7), easing: 'ease-out' }); a.onfinish = () => { e.remove(); pool.push(e); }; }
 function done() {
@@ -669,6 +712,7 @@ function done() {
   stage.finishDuels();
   duels = [];
   $('.damage-live')?.remove();
+  $('.fight-totals')?.remove();
   g.last.combat = F.f.map(({ base, dealt, healing }) => ({ id: base.id, dealt, healing }));
   keep(); save();
   const i = r.inc, bet = r.bet, out = r.res.filter(x => g.players[x.id].life <= 0 && x.d > 0 && x.id).map(x => g.players[x.id].name);
@@ -710,6 +754,7 @@ function done() {
   </div>`, true);
 }
 function final() {
+  stopShopClock();
   const n = g.place, best = store.get('best', 9), r = g.fin, L = LEAGUES[r.lg], up = r.lg > r.lg0, dl = r.lp - r.lp0, top = r.lg === LEAGUES.length - 1, k = top ? 1 : (r.lp % STEP) / STEP, T = Object.entries(g.me.techs), f = FIGHTER[g.me.fighter]; if (n < best) store.set('best', n); store.del('run'); if (up || r.m.l > r.m0.l || r.ach.length) audio.play('level');
   open(`<h2 class="${n <= 4 ? 'win' : ''}">${n === 1 ? tr('Вы чемпион арены', 'Arena champion') : `${tr(`${n}-е место`, `Place: ${n}`)}`}</h2><p class="lead">${up ? `${tr('Новая лига', 'New league')}: <b style="color:${L.c}">${L.name}</b>. ${tr('Соперники станут умнее', 'Opponents will be smarter')}. ` : n === 1 ? `${tr('Семь соперников пали', 'All seven opponents defeated')}. ` : n <= 4 ? `${tr('Достойный результат', 'Well played')}. ` : `${tr('Попробуйте другие таланты или героя, который сильнее против этих соперников', 'Try different talents or a hero who counters these opponents')}. `}${tr('Раундов', 'Rounds')}: ${g.last?.round ?? g.round - 1}, ${tr('побед', 'wins')}: ${g.me.wins}. ${tr('Лучшее место', 'Best finish')}: ${Math.min(best, n)}.</p>
   <div class="pgr" style="--h:${L.c}"><span><b>${L.name}</b><em class="${dl < 0 ? 'mi' : ''}">${dl > 0 ? '+' : ''}${dl}</em></span>${bar('gd', k, top ? `${r.lp}` : `${r.lp % STEP} / ${STEP}`)}</div>
@@ -725,7 +770,10 @@ function profw() {
 }
 // ---------- окна
 function open(h, lock) { modal.classList.toggle('in', modal.hidden); modal.innerHTML = `<div class="box" role="dialog" aria-modal="true">${lock ? '' : `<i class="grab"></i><button class="x" data-a="close" aria-label="${tr('Закрыть', 'Close')}">${svg.x}</button>`}${h}</div>`; modal.dataset.lock = lock ? 1 : ''; modal.hidden = false; (modal.querySelector('.end .go') || modal.querySelector('.end .b:last-child') || modal.querySelector('button'))?.focus({ preventScroll: true }); }
-const close = () => { modal.hidden = true; }; const endb = '';
+const close = () => {
+  modal.hidden = true;
+  if (screen === 'prep' && !g.shopEndsAt) queueMicrotask(updateShopClock);
+}; const endb = '';
 function herow() {
   const p = g?.me, f = FIGHTER[p?.fighter || sel];
   open(`<div class="li hd">${pt(f.id)}<div><h2>${f.name}</h2><p>${f.title}. ${f.role}</p></div></div>
