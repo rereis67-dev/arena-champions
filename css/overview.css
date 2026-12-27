@@ -46,6 +46,7 @@
 @media(max-width:640px),(max-height:519px) {
   .stat-relic { padding:4px }
   .overview .sg::after { content:'↔ Листайте'; align-self:center; margin-inline:8px; font-size:13px; color:#c5d4e9 }
+  :lang(en) .overview .sg::after { content:'↔ Swipe' }
   .box:has(.overview) { padding:8px 8px calc(8px + var(--sb)) }
   .overview h2 { font-size:18px; margin-bottom:6px }
   .overview .sg { margin-bottom:6px }

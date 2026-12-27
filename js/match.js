@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // Матч: 8 участников, лавка приёмов, золото, опыт, реликвии, ставки. Состояние — чистый JSON.
 import { TECHS, TECH, FIGHTER, RARITY, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, RELIC_ROUNDS, SCHOOLS, TIER, spellUnlocked, ACTIVE_SCHOOLS, availableHeroes, availableSpell } from './data.js';
 import { EVENTS, MODES, mastery } from './meta.js';
@@ -12,7 +13,8 @@ const FLAT = ['nail', 'medal']; // реликвии без ступеней
 const legacySchools = { butcher: 'injury', wall: 'shield', shadow: 'crit', brazier: 'fury', snake: 'poison', storm: 'ultimate', pack: 'attack', chain: 'frost' };
 const schoolKey = s => legacySchools[s] || s;
 const playerFirst = pair => pair[1] === 0 && !pair[2] ? [0, pair[0]] : pair;
-const NAMES = ['Одрик', 'Хальма', 'Бес', 'Рутгар', 'Ясень', 'Скорна', 'Тихий', 'Велена', 'Гнат', 'Ирма', 'Корвус', 'Дол'];
+const botNames = [['Одрик', 'Odric'], ['Хальма', 'Halma'], ['Бес', 'Imp'], ['Рутгар', 'Rutgar'], ['Ясень', 'Ash'], ['Скорна', 'Skorna'], ['Тихий', 'Silent'], ['Велена', 'Velena'], ['Гнат', 'Gnat'], ['Ирма', 'Irma'], ['Корвус', 'Corvus'], ['Дол', 'Dol']];
+const NAMES = botNames.map(([ru, en]) => tr(ru, en));
 
 // Выбор героя и сам матч используют один набор школ.
 export function drawSchools(seed) {
@@ -47,6 +49,9 @@ export class Match {
     if (this.pairs) this.pairs = this.pairs.map(playerFirst);
     if (this.players && this.sch?.length !== ACTIVE_SCHOOLS) this.migrateSchools();
     for (const p of this.players || []) {
+      const bot = botNames.findIndex(names => names.includes(p.name));
+      if (!p.id) p.name = tr('Вы', 'You');
+      else if (bot >= 0) p.name = NAMES[bot];
       if (p.earned == null) { p.earned = p.gold; p.partialGold = true; }
       p.losses ??= p.life > 0 ? Math.max(0, this.round - (this.mode === 'full' ? 1 : 3) - p.wins) : null;
       for (const id in p.techs) if (!TECH[id]) {
@@ -74,7 +79,7 @@ export class Match {
       fighter = eligible[0];
     }
     const names = g.shuffle(NAMES), pool = g.shuffle(eligible.filter(i => i !== fighter));
-    g.players = Array.from({ length: 8 }, (_, i) => ({ id: i, name: i ? names[i] : 'Вы', fighter: i ? pool[i - 1] : fighter, life, gold: (q ? 16 : 5) + (i === 0 && ml >= 2 ? 2 : 0), xp: 0, rank: q ? 3 : 1, lux: -1, ml: i ? 0 : ml, free: i === 0 && ml >= 4 ? 1 : 0, streak: 0,
+    g.players = Array.from({ length: 8 }, (_, i) => ({ id: i, name: i ? names[i] : tr('Вы', 'You'), fighter: i ? pool[i - 1] : fighter, life, gold: (q ? 16 : 5) + (i === 0 && ml >= 2 ? 2 : 0), xp: 0, rank: q ? 3 : 1, lux: -1, ml: i ? 0 : ml, free: i === 0 && ml >= 4 ? 1 : 0, streak: 0,
       techs: {}, schoolPoints: {}, relics: [], tal: [null, null, null], aw: 0, shop: [], locked: false, lastFoe: -1, place: 0, skill: i ? Math.min(.98, .3 + lg * .09 + g.rand() * .4) : 1, wins: 0, rt: {}, buff: {}, rune: null, rc: 0, disc: 0, ran: 0 }));
     for (const p of g.players) {
       p.earned = p.gold; p.losses = 0;
@@ -165,10 +170,10 @@ export class Match {
     p.lux = -1; if (this.rand() < (p.ml >= 8 ? .2 : .1) * (this.land === 'smithy' ? 2 : 1)) { const i = this.int(SHOP), id = p.shop[i]; if (id && (p.techs[id] || 0) <= TECH[id].max - 2) p.lux = i; }
   }
   canBuy(p, i) {
-    const id = p.shop[i]; if (!id) return 'пусто';
-    if (!availableSpell(TECH[id], this.sch) || !spellUnlocked(p, TECH[id])) return 'школа закрыта';
-    if (p.gold < this.cost(p, id)) return 'мало золота';
-    if ((p.techs[id] || 0) >= TECH[id].max) return 'предел';
+    const id = p.shop[i]; if (!id) return tr('пусто', 'empty');
+    if (!availableSpell(TECH[id], this.sch) || !spellUnlocked(p, TECH[id])) return tr('школа закрыта', 'school banned');
+    if (p.gold < this.cost(p, id)) return tr('мало золота', 'not enough gold');
+    if ((p.techs[id] || 0) >= TECH[id].max) return tr('предел', 'cap');
     return '';
   }
   learn(p, id, levels = 1) {

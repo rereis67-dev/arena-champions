@@ -1,12 +1,13 @@
+import { language, tr } from './i18n.js';
 // Интерфейс и ход игры
 import { SCHOOLS, SCHOOL_RULE, RARITY, TECH, TECHS, FIGHTERS, FIGHTER, FOES, RELICS, RELIC, TRIALS, TALENT_RANKS, AWAKE_RANK, AWAKE_COST, heroText, heroK, techText as tt, relicText, TIERN, num } from './data.js';
 import { RUNE, LAND } from './runes.js';
-import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools, lossCap } from './match.js?v=winhit';
+import { Match, XP, XP_COST, REROLL, MAX_RANK, CUBE_COST, drawSchools, lossCap } from './match.js?v=languages';
 import { availableHeroes, availableSpell, BAN_RULE } from './data.js';
-import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=overflow';
+import { handbook, schoolProgress, schoolNotes } from './handbook.js?v=languages';
 import { emblem, techIcon } from './emblems.js';
-import { schoolTier, HEAT_AT, makeFighter } from './sim.js';
-import { Stage, BASE } from './stage.js?v=duel2';
+import { attackPeriod, schoolTier, HEAT_AT, makeFighter } from './sim.js';
+import { Stage, BASE } from './stage.js?v=languages';
 import { loadModel } from './rig.js';
 import { fullTextures } from './materials.js';
 import * as audio from './audio.js';
@@ -24,7 +25,25 @@ const dayHero = () => {
   const pool = availableHeroes(drawSchools(today() * 13));
   return pool[today() * 7 % pool.length].id;
 };
-let draftSeed, roster;
+let draftSeed, roster, returning;
+try {
+  returning = JSON.parse(sessionStorage.getItem('iron-sand-language-return'));
+  sessionStorage.removeItem('iron-sand-language-return');
+} catch {}
+function changeLanguage(next) {
+  if (next === language) return;
+  try {
+    localStorage.setItem('iron-sand-language', next);
+    if (screen === 'prep') save();
+    sessionStorage.setItem('iron-sand-language-return', JSON.stringify({ resume: screen === 'prep', draftSeed, sel }));
+    location.reload();
+  } catch {
+    toast(tr('Включите сохранение данных сайта для смены языка.', 'Enable site storage to switch languages.'));
+  }
+}
+const languageButton = `<button class="b sq" data-a="language:${tr('en', 'ru')}" title="${tr('English', 'Русский')}" aria-label="${tr('English', 'Русский')}">${tr('EN', 'RU')}</button>`;
+const languageOptions = `<h3>Язык / Language</h3><div class="sg">${['ru', 'en'].map(code =>
+  `<button class="b ${language === code ? 'on' : ''}" lang="${code}" aria-pressed="${language === code}" data-a="language:${code}">${code === 'ru' ? 'Русский' : 'English'}</button>`).join('')}</div>`;
 function draft() {
   roster = availableHeroes(drawSchools(opt.mode === 'daily' ? today() * 13 : draftSeed));
   if (opt.mode === 'daily') sel = dayHero();
@@ -44,9 +63,13 @@ const nb = s => s.replace(/(\d%?) (с|м|атаки|здоровья|брони|
 const abil = (f, i, tal) => i < 2 ? { name: f.ab[i][0], d: nb(heroText(f.ab[i][1], heroK(f, tal))) } : { name: f.ult, d: nb(heroText(f.ultD, heroK(f, tal))), ult: 1 };
 const svg = { tree: '<svg viewBox="0 0 24 24"><path d="M12 21V4M12 17 6.5 13.5M12 17l5.5-3.5M12 12.5 6.5 9M12 12.5 17.5 9M12 8 8.5 5.4M12 8l3.5-2.6"/><circle cx="5.6" cy="13" r="1.1"/><circle cx="18.4" cy="13" r="1.1"/><circle cx="5.6" cy="8.4" r="1.1"/><circle cx="18.4" cy="8.4" r="1.1"/></svg>', roll: '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.6 3.4v4.2h-4.2"/></svg>', gear: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>', lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', book: '<svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4 2.8c-.9.4-1.2 1-1.2 2.2M12 17.6v.1"/><circle cx="12" cy="12" r="9.2"/></svg>' };
 svg.x = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'; const kb = k => `<kbd>${k}</kbd>`;
-const stats = f => { const s = (n, v, a, b) => `<div><span>${n}</span>${bar('gd', .1 + .9 * (v - a) / (b - a))}</div>`; return `<div class="st" style="--h:${f.c}">${s('Здоровье', f.hp, 480, 830)}${s('Атака', f.atk, 24, 54)}${s('Темп', f.as, .6, 1.15)}${s('Броня', f.armor, 1, 8)}${s('Дальность', Math.min(8, f.reach), 1.5, 8)}${s('Бег', f.speed, 2.4, 4)}</div>`; };
-const vsw = f => `<div class="vs"><p class="s"><b>Силён против:</b> ${f.strong}.</p><p class="w"><b>Плохо переносит:</b> ${f.weak}.</p></div>`;
-const pl = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 && m < 15 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
+const stats = f => { const s = (n, v, a, b) => `<div><span>${n}</span>${bar('gd', .1 + .9 * (v - a) / (b - a))}</div>`; return `<div class="st" style="--h:${f.c}">${s(tr('Здоровье', 'Health'), f.hp, 480, 830)}${s(tr('Атака', 'Attack'), f.atk, 24, 54)}${s(tr('Темп', 'Speed'), f.as, .6, 1.15)}${s(tr('Броня', 'Armor'), f.armor, 1, 8)}${s(tr('Дальность', 'Range'), Math.min(8, f.reach), 1.5, 8)}${s(tr('Бег', 'Movement'), f.speed, 2.4, 4)}</div>`; };
+const vsw = f => `<div class="vs"><p class="s"><b>${tr('Силён против', 'Strong against')}:</b> ${f.strong}.</p><p class="w"><b>${tr('Плохо переносит', 'Weak against')}:</b> ${f.weak}.</p></div>`;
+const pl = (n, a, b, c) => {
+  if (language === 'en') return n === 1 ? a : b;
+  const m = n % 100, k = n % 10;
+  return m > 10 && m < 15 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c;
+};
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1300); };
 const ban = (t, sub = '', c = '#ffe2a0', ms = 1900) => { const e = $('#ban'); e.innerHTML = `<b>${t}</b>${sub ? `<span>${sub}</span>` : ''}`; e.style.setProperty('--c', c); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(ban.t); ban.t = setTimeout(() => e.classList.remove('on'), ms); };
 const esv = k => `<svg viewBox="0 0 24 24">${EVENTS[k].i}</svg>`;
@@ -88,20 +111,22 @@ function pads() { // какая часть экрана свободна от п
 }
 // ---------- выбор бойца
 function pick() {
-  draftSeed = Math.floor(Math.random() * 2 ** 31);
+  draftSeed = returning?.draftSeed ?? Math.floor(Math.random() * 2 ** 31);
+  if (returning?.sel) sel = returning.sel;
+  returning = null;
   draft();
   screen = 'pick'; g = null; $('#ban').classList.remove('on'); $('#vig').classList.remove('on'); audio.music(1); const run = store.get('run'), ok = run?.v === 2 && FIGHTER[run.players?.[0]?.fighter]; if (run && !ok) store.del('run'); const draw = () => {
     const f = FIGHTER[sel], L = LEAGUES[leagueOf(prof.lp)], mm = mastery(prof.h[sel]), md = opt.mode, dh = FIGHTER[dayHero()];
-    ui.innerHTML = `<section class="pick" style="--h:${f.c}"><header><h1>Арена чемпионов</h1><span class="seg"><button class="b lgb" data-a="prof" style="--c:${L.c}" aria-label="Профиль: лига ${L.name}, ${prof.lp} очков"><i></i><span>${L.name}<small>${prof.lp}</small></span></button><claude-share></claude-share>${bookButton}<button class="b sq" data-a="help" aria-label="Правила">${svg.book}</button><button class="b sq" data-a="opts" aria-label="Настройки">${svg.gear}</button></span></header>
-    <div class="nm"><h2>${f.name}<button class="b" data-a="hero">О герое</button></h2><p>${f.title}</p><p class="role">${f.role}${prof.h[sel] ? ` · мастерство ${mm.l}` : ''}</p><button class="affinity" data-a="school:${f.love[0]}" title="${f.affinity}">${emblem(f.love[0])}Любимая школа: ${SCHOOLS[f.love[0]].name}</button></div>
+    ui.innerHTML = `<section class="pick" style="--h:${f.c}"><header><h1>${tr('Арена чемпионов', 'Arena Champions')}</h1><span class="seg"><button class="b lgb" data-a="prof" style="--c:${L.c}" aria-label="${tr('Профиль: лига', 'Profile: league')} ${L.name}, ${prof.lp} ${tr('очков', 'points')}"><i></i><span>${L.name}<small>${prof.lp}</small></span></button><claude-share></claude-share>${languageButton}${bookButton}<button class="b sq" data-a="help" aria-label="${tr('Правила', 'Rules')}">${svg.book}</button><button class="b sq" data-a="opts" aria-label="${tr('Настройки', 'Settings')}">${svg.gear}</button></span></header>
+    <div class="nm"><h2>${f.name}<button class="b" data-a="hero">${tr('О герое', 'Hero details')}</button></h2><p>${f.title}</p><p class="role">${f.role}${prof.h[sel] ? ` · ${tr('мастерство', 'mastery')} ${mm.l}` : ''}</p><button class="affinity" data-a="school:${f.love[0]}" title="${f.affinity}">${emblem(f.love[0])}${tr('Любимая школа', 'Favorite school')}: ${SCHOOLS[f.love[0]].name}</button></div>
     <div class="info p"><div class="abs">${[0, 1, 2].map(i => { const a = abil(f, i); return `<button data-a="abil:${i}" class="ab ${a.ult ? 'u' : ''}">${ic(f.id + i)}<span><b>${a.name}</b><p>${a.d}</p></span></button>`; }).join('')}</div>
     ${vsw(f)}${stats(f)}
-    <button class="b tt" data-a="tree">${svg.tree}Таланты</button></div>
+    <button class="b tt" data-a="tree">${svg.tree}${tr('Таланты', 'Talents')}</button></div>
     <div class="grid">${FIGHTERS.map(x => {
-      const banned = !roster.includes(x), reason = banned ? `Закрыта школа: ${SCHOOLS[x.love[0]].name}` : x.role;
+      const banned = !roster.includes(x), reason = banned ? `${tr('Закрыта школа', 'Banned school')}: ${SCHOOLS[x.love[0]].name}` : x.role;
       return `<button data-a="sel:${x.id}" ${banned || (md === 'daily' && x.id !== dh.id) ? 'disabled' : ''} class="${x.id === sel ? 'on' : ''}" style="--h:${x.c}" title="${reason}" aria-label="${x.name}, ${reason}">${pt(x.id)}${banned ? '<span class="ban-mark">×</span>' : prof.h[x.id] ? `<u>${mastery(prof.h[x.id]).l}</u>` : ''}<b>${x.name}</b></button>`;
     }).join('')}</div>
-    <div class="gor"><div class="sg mds" role="group" aria-label="Режим">${Object.entries(MODES).map(([k, m]) => `<button class="b ${md === k ? 'on' : ''}" data-a="mode:${k}" aria-pressed="${md === k}">${k === 'daily' ? 'День' : k === 'quick' ? 'Быстрый' : 'Полный'}</button>`).join('')}</div><p class="mdt">${md === 'daily' ? `Герой дня: ${dh.name}. У всех одинаковые соперники. ${prof.day?.d === today() ? `Ваш итог: ${prof.day.place}-е место.` : 'Первая попытка даёт двойной опыт.'}` : MODES[md].d}</p>${ok ? `<button class="b go" data-a="resume">Продолжить, раунд ${run.round}</button><button class="b" data-a="start">Начать новый матч</button>` : `<button class="b go" data-a="start">${md === 'daily' ? 'Испытание дня' : 'Начать бой'}</button>`}</div></section>`; pads();
+    <div class="gor"><div class="sg mds" role="group" aria-label="${tr('Режим', 'Mode')}">${Object.entries(MODES).map(([k, m]) => `<button class="b ${md === k ? 'on' : ''}" data-a="mode:${k}" aria-pressed="${md === k}">${k === 'daily' ? tr('День', 'Daily') : k === 'quick' ? tr('Быстрый', 'Quick') : tr('Полный', 'Full')}</button>`).join('')}</div><p class="mdt">${md === 'daily' ? `${tr('Герой дня', 'Daily hero')}: ${dh.name}. ${tr('У всех одинаковые соперники', 'Everyone faces the same opponents')}. ${prof.day?.d === today() ? `${tr('Ваш итог', 'Your result')}: ${tr(`${prof.day.place}-е место`, `#${prof.day.place}`)}.` : `${tr('Первая попытка даёт двойной опыт', 'Your first attempt grants double XP')}.`}` : MODES[md].d}</p>${ok ? `<button class="b go" data-a="resume">${tr('Продолжить, раунд', 'Resume round')} ${run.round}</button><button class="b" data-a="start">${tr('Начать новый матч', 'New match')}</button>` : `<button class="b go" data-a="start">${md === 'daily' ? tr('Испытание дня', 'Daily challenge') : tr('Начать бой', 'Start battle')}</button>`}</div></section>`; pads();
   }; pick.draw = draw; draw(); setHero(sel, 'pick');
 }
 let preview;
@@ -111,14 +136,14 @@ async function setHero(id, mode) {
   const current = () => preview === request && screen === mode;
   const slow = setTimeout(() => {
     if (!current()) return;
-    if (mode === 'pick') $('.nm')?.insertAdjacentHTML('beforeend', `<div class="hero-loading" role="status">${pt(id)}${f.name} выходит на арену…</div>`);
-    else toast(`${f.name} выходит на арену…`);
+    if (mode === 'pick') $('.nm')?.insertAdjacentHTML('beforeend', `<div class="hero-loading" role="status">${pt(id)}${f.name} ${tr('выходит на арену', 'enters the arena')}…</div>`);
+    else toast(`${f.name} ${tr('выходит на арену', 'enters the arena')}…`);
   }, 250);
   try {
     await stage.unit(0, id, f.style);
     if (current()) stage.show(mode);
   } catch {
-    if (current()) toast('Боец не загрузился. Проверьте сеть');
+    if (current()) toast(tr('Боец не загрузился. Проверьте сеть', 'Could not load the fighter. Check your connection'));
   } finally {
     clearTimeout(slow);
     if (preview === request) {
@@ -131,28 +156,28 @@ async function setHero(id, mode) {
 const catalog = Object.fromEntries(Object.keys(SCHOOLS).map(s => [s, TECHS.filter(t => t.schools.includes(s))]));
 const inMatch = t => !g || availableSpell(t, g.sch);
 const schoolLabels = t => t.schools.map(s => emblem(s) + SCHOOLS[s].name).join(' / ');
-const bookButton = `<button class="b book-btn" data-a="book" aria-label="Справочник" title="Справочник"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Справочник</span></button>`;
+const bookButton = `<button class="b book-btn" data-a="book" aria-label="${tr('Справочник', 'Handbook')}" title="${tr('Справочник', 'Handbook')}"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>${tr('Справочник', 'Handbook')}</span></button>`;
 const bonusText = (S, tier) => S.bonus[tier - 1];
 function schoolRail(combat = false) {
   const { techs, schoolPoints: points } = g.me;
   const schools = [...g.sch];
   const rows = schools.sort((a, b) => (points[b] || 0) - (points[a] || 0)).map(s => {
     const S = SCHOOLS[s], xp = points[s] || 0, tier = schoolTier(s, xp), progress = schoolProgress(S, xp);
-    const hint = tier ? bonusText(S, tier) : 'Нет бонуса';
+    const hint = tier ? bonusText(S, tier) : tr('Нет бонуса', 'No bonus');
     const steps = S.at.map(at => `<i class="${xp >= at ? 'filled' : ''}"></i>`).join('');
     const spells = catalog[s].filter(t => techs[t.id] && inMatch(t)).map(t => {
-      const level = techs[t.id], name = `${t.name} · ур. ${level}/${t.max} · ${t.schools.map(k => SCHOOLS[k].name).join(' / ')}`;
+      const level = techs[t.id], name = `${t.name} · ${tr('ур', 'lv')}. ${level}/${t.max} · ${t.schools.map(k => SCHOOLS[k].name).join(' / ')}`;
       const icon = ic(t.id, 0, '', RARITY[t.r].color) + `<em>${level}</em>`;
       return combat ? `<span class="learned-spell" title="${name}">${icon}</span>`
         : `<button class="learned-spell${t.id === fresh ? ' new' : ''}" data-a="tech:${t.id}" title="${name}" aria-label="${name}">${icon}</button>`;
     }).join('');
-    return `<div class="school-row" style="--school:${S.color}"><button data-a="school:${s}" data-preview="${s}" class="${tier ? 'active' : ''}" aria-label="${S.name}: ${progress} очков, уровень ${tier}. ${hint}">
+    return `<div class="school-row" style="--school:${S.color}"><button data-a="school:${s}" data-preview="${s}" class="${tier ? 'active' : ''}" aria-label="${S.name}: ${progress} ${tr('очков, уровень', 'points, level')} ${tier}. ${hint}">
       <b>${emblem(s)}${S.name}${FIGHTER[g.me.fighter].love[0] === s ? '<span class="fav">★</span>' : ''}</b><strong>${progress}</strong><span class="steps" aria-hidden="true">${steps}</span>
-      <small>Ур. ${tier}</small>
+      <small>${tr('Ур', 'Lv')}. ${tier}</small>
       ${tier ? `<span class="effect">${hint}</span>` : ''}</button>
       ${spells ? `<div class="school-spells">${spells}</div>` : ''}</div>`;
   });
-  return `<aside class="schools${combat ? ' combat-schools' : ''}" aria-label="Ваши школы"><header>${combat ? 'Ваши школы' : bookButton}${combat ? '' : '<button class="b bans" data-a="bans">Баны · 5</button>'}</header><div>${rows.join('')}</div></aside>`;
+  return `<aside class="schools${combat ? ' combat-schools' : ''}" aria-label="${tr('Ваши школы', 'Your schools')}"><header>${combat ? tr('Ваши школы', 'Your schools') : bookButton}${combat ? '' : `<button class="b bans" data-a="bans">${tr('Баны', 'Bans')} · 5</button>`}</header><div>${rows.join('')}</div></aside>`;
 }
 function schoolSpells(s, techs = {}) {
   return [...catalog[s]].sort((a, b) => (techs[b.id] || 0) - (techs[a.id] || 0) || a.r - b.r);
@@ -163,15 +188,15 @@ function schoolPreview(button) {
   const tip = document.createElement('aside');
   tip.id = 'school-preview';
   tip.setAttribute('role', 'tooltip');
-  tip.innerHTML = `<header>${emblem(s)}${S.name} · ур. ${tier} <small>${schoolProgress(S, points)}</small></header>
+  tip.innerHTML = `<header>${emblem(s)}${S.name} · ${tr('ур', 'lv')}. ${tier} <small>${schoolProgress(S, points)}</small></header>
     ${tier ? `<p>${bonusText(S, tier)}</p>` : ''}
-    ${S.at[tier] ? `<p>Ещё ${S.at[tier] - points} до ур. ${tier + 1}: ${bonusText(S, tier + 1)}</p>` : '<p>Максимальный уровень</p>'}
+    ${S.at[tier] ? `<p>${tr('Ещё', 'Need')} ${S.at[tier] - points} ${tr('до ур', 'to reach lv')}. ${tier + 1}: ${bonusText(S, tier + 1)}</p>` : `<p>${tr('Максимальный уровень', 'Max level')}</p>`}
     ${schoolSpells(s, p.techs).map(t => {
       const lv = p.techs[t.id] || 0;
       const rarity = RARITY[t.r];
-      const status = !inMatch(t) ? 'Закрыт' : lv ? `Ур. ${lv}/${t.max}` : tier < rarity.unlock ? `С ур. ${rarity.unlock}` : `Ур. 0/${t.max}`;
+      const status = !inMatch(t) ? tr('Закрыт', 'Locked') : lv ? `${tr('Ур', 'Lv')}. ${lv}/${t.max}` : tier < rarity.unlock ? `${tr('С ур', 'From lv')}. ${rarity.unlock}` : `${tr('Ур', 'Lv')}. 0/${t.max}`;
       const other = t.schools.find(k => k !== s);
-      return `<div class="${lv ? 'known' : ''}">${ic(t.id)}<span style="color:${rarity.color}">${t.name}${other ? emblem(other) : ''}<small>${rarity.name} · +${rarity.points}${other ? ` обеим · ${SCHOOLS[other].name}` : ''}</small></span><b>${status}</b></div>`;
+      return `<div class="${lv ? 'known' : ''}">${ic(t.id)}<span style="color:${rarity.color}">${t.name}${other ? emblem(other) : ''}<small>${rarity.name} · +${rarity.points}${other ? ` ${tr('обеим', 'both')} · ${SCHOOLS[other].name}` : ''}</small></span><b>${status}</b></div>`;
     }).join('')}`;
   ui.append(tip);
   const r = button.getBoundingClientRect(), w = tip.offsetWidth;
@@ -208,7 +233,7 @@ addEventListener('keydown', e => {
   }
 });
 function offer(p, id, i) {
-  if (!id) return '<div class="card sold">Куплено</div>';
+  if (!id) return `<div class="card sold">${tr('Куплено', 'Purchased')}</div>`;
   const t = TECH[id], r = RARITY[t.r], own = p.techs[id] || 0;
   const no = g.canBuy(p, i), gold = p.lux === i, levels = gold ? 2 : 1;
   const to = Math.min(t.max, own + levels), gain = levels * r.points;
@@ -216,13 +241,13 @@ function offer(p, id, i) {
   const gains = t.schools.map(s => {
     const S = SCHOOLS[s], xp = p.schoolPoints[s] || 0, tier = schoolTier(s, xp + gain);
     const unlock = !no && tier > schoolTier(s, xp);
-    if (unlock) benefits.push(`${S.name} · ур. ${tier}: ${bonusText(S, tier)}`);
-    const label = `${S.name} +${gain}${unlock ? ` → ур. ${tier}` : ''}`;
+    if (unlock) benefits.push(`${S.name} · ${tr('ур', 'lv')}. ${tier}: ${bonusText(S, tier)}`);
+    const label = `${S.name} +${gain}${unlock ? ` → ${tr('ур', 'lv')}. ${tier}` : ''}`;
     return `<span class="school-gain${unlock ? ' gain-tier' : ''}" style="--school:${S.color}" title="${label}">${emblem(s)}<span>${label}</span></span>`;
   }).join(' ');
-  const change = own >= t.max ? 'макс.' : `ур. ${to}/${t.max}`;
+  const change = own >= t.max ? `${tr('макс', 'max')}.` : `${tr('ур', 'lv')}. ${to}/${t.max}`;
   const stars = Array.from({ length: t.max }, (_, j) => `<i class="${j < to ? 'lit' : ''}">★</i>`).join('');
-  return `<button class="card ${own ? 'up' : ''} ${gold ? 'lux' : ''} ${no ? 'no' : ''} ${benefits.length ? 'unlock' : ''}" data-a="buy:${i}" data-school="${t.schools.join(' ')}" style="--c:${r.color}" title="${[r.name, gold && 'Золотая карта', ...benefits, no].filter(Boolean).join(' · ')}">
+  return `<button class="card ${own ? 'up' : ''} ${gold ? 'lux' : ''} ${no ? 'no' : ''} ${benefits.length ? 'unlock' : ''}" data-a="buy:${i}" data-school="${t.schools.join(' ')}" style="--c:${r.color}" title="${[r.name, gold && tr('Золотая карта', 'Golden card'), ...benefits, no].filter(Boolean).join(' · ')}">
     ${ic(id, 0, '', r.color)}
     <span class="tx"><small class="badges">${gains}</small>
       <span class="stars" aria-hidden="true">${stars}</span><span class="rarity">${r.name} · ${change}</span>
@@ -242,12 +267,12 @@ function prep(first) {
   }
 }
 function cubeButton(p) {
-  const reason = p.gold < CUBE_COST ? 'Не хватает золота' : !g.spellPool(p, { cube: true }).length ? 'Нет доступных приёмов вне лавки' : '';
-  const hint = 'Кубик: равный шанс для каждого доступного приёма вне витрины. Обновляет лавку и снимает замок.';
-  return `<button class="b cube" data-a="cube" title="${reason || hint}" aria-label="${hint} Цена: ${CUBE_COST} золота." ${reason ? 'disabled' : ''}>
+  const reason = p.gold < CUBE_COST ? tr('Не хватает золота', 'Not enough gold') : !g.spellPool(p, { cube: true }).length ? tr('Нет доступных приёмов вне лавки', 'No eligible spells outside the shop') : '';
+  const hint = `${tr('Кубик: равный шанс для каждого доступного приёма вне витрины. Обновляет лавку и снимает замок', 'Dice: equal chance for each available spell not on display. Refreshes and unlocks the shop')}.`;
+  return `<button class="b cube" data-a="cube" title="${reason || hint}" aria-label="${hint} ${tr('Цена', 'Cost')}: ${CUBE_COST} ${tr('золота', 'gold')}." ${reason ? 'disabled' : ''}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 22 6.5v11L12 23 2 17.5v-11ZM2 6.5 12 12l10-5.5M12 12v11"/>
       <path d="M12 6.5h.1M5 11h.1M9 17h.1M15 17h.1M17 14h.1M19 11h.1" stroke-width="2.4"/></svg>
-    <span>Кубик</span><span class="g">${CUBE_COST}</span></button>`;
+    <span>${tr('Кубик', 'Dice')}</span><span class="g">${CUBE_COST}</span></button>`;
 }
 function winHit(q) {
   if (q.life <= 0) return '–';
@@ -257,16 +282,32 @@ function winHit(q) {
 function standing(q, next, duel) {
   const live = duel != null, current = live && duel === watching, hero = FIGHTER[q.fighter].name;
   const damage = winHit(q);
-  const title = `${q.name} · ${hero} · ранг ${q.rank} · ${q.life} здоровья · ${q.gold} золота${q.life ? ` · Урон при победе: ${damage}` : ''}`;
+  const title = `${q.name} · ${hero} · ${tr('ранг', 'rank')} ${q.rank} · ${q.life} ${tr('здоровья', 'HP')} · ${q.gold} ${tr('золота', 'gold')}${q.life ? ` · ${tr('Урон при победе', 'Win damage')}: ${damage}` : ''}`;
   const ring = q.life > g.life0 / 2 ? 'var(--good)' : q.life > g.life0 / 4 ? 'var(--gold)' : 'var(--bad)';
   const action = live ? `data-a="watch:${duel}" aria-pressed="${current}" ${duel < 0 ? 'disabled' : ''}` : `data-a="scout:${q.id}"`;
   return `<button ${action} class="${q.life <= 0 ? 'out' : ''} ${q.id === next ? 'next' : ''} ${q.id === 0 ? 'me' : ''}"
-    title="${title}" aria-label="${title}${q.id === next ? ', следующий соперник' : ''}">
+    title="${title}" aria-label="${title}${q.id === next ? `, ${tr('следующий соперник', 'next opponent')}` : ''}">
     ${pt(q.fighter)}${bar(q.id === 0 ? 'hp' : 'rd', q.life / g.life0)}
-    <b>${q.life ? `<span class="win-hit" aria-hidden="true">${emblem('attack')}${damage}</span>` : ''}${q.id === 0 ? 'Вы' : live ? hero : q.name}</b>
-    <small class="standing-meta"><span class="g">${q.gold}</span>Ранг ${q.rank}</small>
+    <b>${q.life ? `<span class="win-hit" aria-hidden="true">${emblem('attack')}${damage}</span>` : ''}${q.id === 0 ? tr('Вы', 'You') : live ? hero : q.name}</b>
+    <small class="standing-meta"><span class="g">${q.gold}</span>${tr('Ранг', 'Rank')} ${q.rank}</small>
     <em style="--life:${q.life / g.life0 * 100}%;--ring:${ring}">${q.life}</em>
-    ${live ? `<span class="duel-state">${duel < 0 ? 'Выбыл' : q.id ? q.name : hero}</span>` : ''}</button>`;
+    ${live ? `<span class="duel-state">${duel < 0 ? tr('Выбыл', 'Out') : q.id ? q.name : hero}</span>` : ''}</button>`;
+}
+const heroStats = [
+  ['atk', tr('Атака', 'Attack'), '#ffb079', 'M4 20l5-5m-4-4 8 8M8 14 17 3l4-1-1 5-10 9'],
+  ['aps', tr('Атак в секунду', 'Attacks per second'), '#ffda72', 'M4 6l6 6-6 6m9-12 6 6-6 6'],
+  ['armor', tr('Броня', 'Armor'), '#91c5ff', 'M12 2 4 5v6q0 6 8 11 8-5 8-11V5zM12 3v17'],
+  ['dodge', tr('Уклонение', 'Evasion'), '#60e4c1', 'M2 12Q12-3 22 12 12 27 2 12ZM4 21 20 3', '%'],
+  ['crit', tr('Крит', 'Crit'), '#e1a3ff', 'M14 2 4 14h7l-2 8 11-13h-8z', '%'],
+];
+function statValue(key, m, foe) {
+  return key === 'aps' ? +(1 / attackPeriod(m, foe)).toFixed(2) : Math.round(m[key]);
+}
+function statStrip(m, foe) {
+  return heroStats.map(([key, label, color, path, unit = '']) => {
+    const value = num(statValue(key, m, foe)) + unit;
+    return `<span title="${label}: ${value}" style="color:${color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><b>${value}</b></span>`;
+  }).join('');
 }
 function heroPanel(combat = false) {
   const p = g.me, f = FIGHTER[p.fighter], s = f.love[0];
@@ -276,35 +317,36 @@ function heroPanel(combat = false) {
     : `<button class="${cls}" data-a="${action}" aria-label="${name}" title="${name}">${html}</button>`;
   const abilities = [0, 1, 2].map(i => control(`abil:${i}`, abil(f, i, p.tal).name, ic(f.id + i, 0, i === 2 ? 'ult' + (p.aw ? ' aw' : '') : ''))).join('');
   const relics = p.relics.map(r => control(`rel:${r}`, `${RELIC[r].name} ${TIERN[p.rt[r] || 0]}`, ic(r, 0, 'rl t' + (p.rt[r] || 0)))).join('');
-  return `<section class="me0 p ${combat ? 'combat-hero' : ''}" style="--h:${f.c}" aria-label="Ваш герой: ${f.name}">
-    ${control('scout:0', `${f.name}, ранг ${p.rank}`, pt(f.id) + `<span class="rk">${p.rank}</span>`, 'face')}
+  return `<section class="me0 p ${combat ? 'combat-hero' : ''}" style="--h:${f.c}" aria-label="${tr('Ваш герой', 'Your hero')}: ${f.name}">
+    ${control('scout:0', `${f.name}, ${tr('ранг', 'rank')} ${p.rank}`, pt(f.id) + `<span class="rk">${p.rank}</span>`, 'face')}
     <div class="mid">
       <div class="identity"><b>${f.name}</b>${control(`school:${s}`, f.affinity, emblem(s) + SCHOOLS[s].name, 'school-link')}</div>
-      ${combat ? '' : `<div class="nam">${bar('hp', p.life / g.life0, `${p.life} / ${g.life0}`)}${bar('xp', p.rank >= MAX_RANK ? 1 : p.xp / XP[p.rank], p.rank >= MAX_RANK ? 'Высший ранг' : `Опыт ${p.xp} / ${XP[p.rank]}`)}</div>`}
-      <div class="skills">${abilities}${combat ? '' : control('tree', 'Дерево талантов', svg.tree + p.tal.map((c, i) => `<i class="${c != null ? 'f' : ''} ${c === 0 ? 'l' : 'r'}${i}"></i>`).join(''), `tree ${hot ? 'hot' : ''}`)}</div>
+      ${combat ? '' : `<div class="nam">${bar('hp', p.life / g.life0, `${p.life} / ${g.life0}`)}${bar('xp', p.rank >= MAX_RANK ? 1 : p.xp / XP[p.rank], p.rank >= MAX_RANK ? tr('Высший ранг', 'Max rank') : `${tr('Опыт', 'XP')} ${p.xp} / ${XP[p.rank]}`)}</div>`}
+      <div class="skills">${abilities}${combat ? '' : control('tree', tr('Дерево талантов', 'Talent tree'), svg.tree + p.tal.map((c, i) => `<i class="${c != null ? 'f' : ''} ${c === 0 ? 'l' : 'r'}${i}"></i>`).join(''), `tree ${hot ? 'hot' : ''}`)}</div>
     </div>
+    ${control('scout:0', tr('Показатели героя', 'Hero stats'), statStrip(makeFighter(g.build(p), 0)), 'hero-stats')}
     <div class="inv">${relics}</div>
-    ${combat ? '' : `<button class="g big g2" data-a="inc" aria-label="Золото: ${p.gold}">${p.gold}</button>`}
+    ${combat ? '' : `<button class="g big g2" data-a="inc" aria-label="${tr('Золото', 'Gold')}: ${p.gold}">${p.gold}</button>`}
   </section>`;
 }
 let fresh = null; function drawPrep() {
   const p = g.me, foe = g.trial ? FOES[g.trial] : FIGHTER[g.myFoe().fighter], fid = foe.id, order = [...g.players].sort((a, b) => b.life - a.life || a.place - b.place), next = g.trial ? -1 : g.myFoe().id, ev = EVENTS[g.env], rc = g.rollCost(p), revn = !g.trial && g.rev === next, rn = RUNE[p.rune], L = LAND[g.land];
   const scroll = $('.schools>div')?.scrollTop || 0;
   const pl8 = q => standing(q, next);
-  ui.innerHTML = `<header class="top"><div class="pls">${order.slice(0, 4).map(pl8).join('')}</div><button class="clk" data-a="overview" aria-label="Обзор матча, раунд ${g.round}"><small>Раунд</small><b>${g.round}</b><span>Обзор</span></button><div class="pls">${order.slice(4).map(pl8).join('')}</div></header>
-  <div class="tools">${g.feature ? `<button class="b ${g.bet ? 'on' : ''}" data-a="bet">${g.bet ? 'Ставка сделана' : 'Ставки'}</button>` : ''}${L ? `<button class="b sq lnd" data-a="land" aria-label="Земля: ${L.name}">${ic(L.i)}</button>` : ''}<button class="b sq" data-a="opts" aria-label="Настройки и правила">${svg.gear}</button></div>
+  ui.innerHTML = `<header class="top"><div class="pls">${order.slice(0, 4).map(pl8).join('')}</div><button class="clk" data-a="overview" aria-label="${tr('Обзор матча, раунд', 'Match overview, round')} ${g.round}"><small>${tr('Раунд', 'Round')}</small><b>${g.round}</b><span>${tr('Обзор', 'Overview')}</span></button><div class="pls">${order.slice(4).map(pl8).join('')}</div></header>
+  <div class="tools">${g.feature ? `<button class="b ${g.bet ? 'on' : ''}" data-a="bet">${g.bet ? tr('Ставка сделана', 'Bet placed') : tr('Ставки', 'Bets')}</button>` : ''}${L ? `<button class="b sq lnd" data-a="land" aria-label="${tr('Земля', 'Land')}: ${L.name}">${ic(L.i)}</button>` : ''}<button class="b sq" data-a="opts" aria-label="${tr('Настройки и правила', 'Settings and rules')}">${svg.gear}</button></div>
   ${schoolRail()}${g.last?.combat || g.last?.damage ? '<aside class="damage-panel damage-prev"></aside>' : ''}
-  <div class="dock">${ev ? `<button class="evn" data-a="event" style="--c:${ev.c}" aria-label="Событие: ${ev.name}">${esv(g.env)}<span><b>${ev.name}</b>${ev.d}</span></button>` : ''}
+  <div class="dock">${ev ? `<button class="evn" data-a="event" style="--c:${ev.c}" aria-label="${tr('Событие', 'Event')}: ${ev.name}">${esv(g.env)}<span><b>${ev.name}</b>${ev.d}</span></button>` : ''}
   ${heroPanel()}
-  <section class="shop p"><header><h2>Лавка</h2><button class="g big" data-a="inc" aria-label="Золото: ${p.gold}">${p.gold}</button></header>
+  <section class="shop p"><header><h2>${tr('Лавка', 'Shop')}</h2><button class="g big" data-a="inc" aria-label="${tr('Золото', 'Gold')}: ${p.gold}">${p.gold}</button></header>
   <div class="cards">${p.shop.map((id, i) => offer(p, id, i)).join('')}</div>
-  <div class="act r4"><button class="b" data-a="roll" aria-label="Обновить лавку за ${rc}" ${p.gold < rc ? 'disabled' : ''}>${svg.roll}<span class="roll-label">Обновить</span>${rc ? `<span class="g">${rc}</span>` : '<em>даром</em>'}${kb('D')}</button>
+  <div class="act r4"><button class="b" data-a="roll" aria-label="${tr('Обновить лавку за', 'Refresh shop for')} ${rc}" ${p.gold < rc ? 'disabled' : ''}>${svg.roll}<span class="roll-label">${tr('Обновить', 'Reroll')}</span>${rc ? `<span class="g">${rc}</span>` : `<em>${tr('даром', 'free')}</em>`}${kb('D')}</button>
   ${cubeButton(p)}
-  <button class="b" data-a="xp" ${p.gold < XP_COST || p.rank >= MAX_RANK ? 'disabled' : ''}>${p.rank >= MAX_RANK ? 'Ранг 6' : `Опыт <span class="g">${XP_COST}</span>${kb('F')}`}</button><button class="b sq ${p.locked ? 'on' : ''}" data-a="lock" aria-pressed="${p.locked}" aria-label="Оставить лавку до следующего раунда">${svg.lock}</button>
-  ${rn ? `<button class="b sq rnb" data-a="runew" aria-label="Руна: ${rn.name}, ${rn.cost} золота" data-effect="${rn.d}">${ic(rn.i)}<em>${rn.cost}</em></button>`
-    : `<button class="b sq rnb" disabled aria-label="Нет доступной руны">${ic(RUNE.gild.i)}</button>`}</div></section>
-  <section class="go0 p"><button class="foe ${revn ? 'rv' : ''}" data-a="${g.trial ? 'trial' : 'scout:' + next}">${pt(fid)}<span><b>${g.trial ? foe.name : g.myFoe().name}</b><small class="hb">${g.trial ? 'испытание' : revn ? 'реванш: +2 золота' : foe.name}</small></span></button>
-  <button class="b go" data-a="fight">В бой${kb('пробел')}</button></section></div>`;
+  <button class="b" data-a="xp" ${p.gold < XP_COST || p.rank >= MAX_RANK ? 'disabled' : ''}>${p.rank >= MAX_RANK ? `${tr('Ранг', 'Rank')} 6` : `${tr('Опыт', 'XP')} <span class="g">${XP_COST}</span>${kb('F')}`}</button><button class="b sq ${p.locked ? 'on' : ''}" data-a="lock" aria-pressed="${p.locked}" aria-label="${tr('Оставить лавку до следующего раунда', 'Keep these offers next round')}">${svg.lock}</button>
+  ${rn ? `<button class="b sq rnb" data-a="runew" aria-label="${tr('Руна', 'Rune')}: ${rn.name}, ${rn.cost} ${tr('золота', 'gold')}" data-effect="${rn.d}">${ic(rn.i)}<em>${rn.cost}</em></button>`
+    : `<button class="b sq rnb" disabled aria-label="${tr('Нет доступной руны', 'No rune available')}">${ic(RUNE.gild.i)}</button>`}</div></section>
+  <section class="go0 p"><button class="foe ${revn ? 'rv' : ''}" data-a="${g.trial ? 'trial' : 'scout:' + next}">${pt(fid)}<span><b>${g.trial ? foe.name : g.myFoe().name}</b><small class="hb">${g.trial ? tr('испытание', 'trial') : revn ? tr('реванш: +2 золота', 'revenge: +2 gold') : foe.name}</small></span></button>
+  <button class="b go" data-a="fight">${tr('В бой', 'Fight')}${kb(tr('пробел', 'space'))}</button></section></div>`;
   pads();
   const previous = $('.damage-prev');
   if (previous) {
@@ -341,11 +383,11 @@ function syncDuels() {
 }
 function duelLabel(d) {
   const rival = d.b == null ? FOES[g.trial].name : g.players[d.b].name;
-  return `${g.players[d.a].name} — ${rival}${d.ghost ? ' (копия)' : ''}${d.fight.over ? ' · завершён' : ''}`;
+  return `${g.players[d.a].name} — ${rival}${d.ghost ? ` (${tr('копия', 'copy')})` : ''}${d.fight.over ? ` · ${tr('завершён', 'finished')}` : ''}`;
 }
 function fightRoster() {
   const players = [...g.players].sort((a, b) => b.life - a.life || a.place - b.place);
-  return `<nav class="spectators" aria-label="Смотреть бой героя"><strong>Смотреть бой</strong><div class="pls">${players.map(q => {
+  return `<nav class="spectators" aria-label="${tr('Смотреть бой героя', 'Watch hero fight')}"><strong>${tr('Смотреть бой', 'Watch fight')}</strong><div class="pls">${players.map(q => {
     const index = duels.findIndex(d => d.a === q.id || (!d.ghost && d.b === q.id));
     return standing(q, -1, index);
   }).join('')}</div></nav>`;
@@ -383,7 +425,7 @@ async function watch(index) {
   if (F.over) {
     $('.watch select').value = watching;
     if (d.a === 0) done();
-    else toast('Этот бой уже завершён');
+    else toast(tr('Этот бой уже завершён', 'This fight has ended'));
     return;
   }
   stage.begin(F, d.view);
@@ -392,11 +434,11 @@ async function watch(index) {
   $('#nums').textContent = '';
   screen = 'fight'; $('#ban').classList.remove('on'); const side = (c, i, n, t) => { const b = F.f[i].base, id = b.id, ab = FIGHTER[id]; return `<div class="f ${c}" style="--h:${ab?.c || '#c9a45c'}">${pt(id)}<div class="r1"><b>${n}</b><small>${t}</small></div><div class="hpb"><i class="d"></i><i class="h"></i><i class="s"></i><u style="--n:${F.f[i].max / 100}"></u><em></em></div><div class="en"><i></i></div><div class="stt"></div></div>`; };
   if (!switching) {
-    ui.innerHTML = `<div class="hud"></div><div class="fl"><i></i><u></u></div><div class="fl r"><i></i><u></u></div>${g.env ? `<div class="ev2" style="--c:${EVENTS[g.env].c}">${esv(g.env)}${EVENTS[g.env].name}</div>` : ''}<div class="ctl"><div class="sg" role="group" aria-label="Скорость боя">${[1, 2, 4].map(s => `<button class="b ${opt.speed === s ? 'on' : ''}" data-a="speed:${s}">${s}×</button>`).join('')}</div><button class="b" data-a="skip">Пропустить</button></div>`;
-    $('.ctl').insertAdjacentHTML('beforeend', '<button class="b" data-a="overview">Обзор</button>');
+    ui.innerHTML = `<div class="hud"></div><div class="fl"><i></i><u></u></div><div class="fl r"><i></i><u></u></div>${g.env ? `<div class="ev2" style="--c:${EVENTS[g.env].c}">${esv(g.env)}${EVENTS[g.env].name}</div>` : ''}<div class="ctl"><div class="sg" role="group" aria-label="${tr('Скорость боя', 'Battle speed')}">${[1, 2, 4].map(s => `<button class="b ${opt.speed === s ? 'on' : ''}" data-a="speed:${s}">${s}×</button>`).join('')}</div><button class="b" data-a="skip">${tr('Пропустить', 'Skip')}</button></div>`;
+    $('.ctl').insertAdjacentHTML('beforeend', `<button class="b" data-a="overview">${tr('Обзор', 'Overview')}</button>`);
     ui.insertAdjacentHTML('beforeend', fightRoster() + heroPanel(true) + schoolRail(true));
     if (duels.length > 1) {
-      ui.insertAdjacentHTML('beforeend', `<label class="watch">Смотреть <select>${duels.map((pair, i) => `<option value="${i}" ${i === index ? 'selected' : ''}>${duelLabel(pair)}</option>`).join('')}</select></label>`);
+      ui.insertAdjacentHTML('beforeend', `<label class="watch">${tr('Смотреть', 'Watch')} <select>${duels.map((pair, i) => `<option value="${i}" ${i === index ? 'selected' : ''}>${duelLabel(pair)}</option>`).join('')}</select></label>`);
       $('.watch select').onchange = e => watch(+e.target.value);
     }
   } else {
@@ -405,7 +447,7 @@ async function watch(index) {
       button.setAttribute('aria-pressed', button.dataset.a === `watch:${index}`);
     }
   }
-  $('.hud').innerHTML = `${side('', 0, d.a ? player.name : F.f[0].base.name, d.a ? F.f[0].base.name : 'Ранг ' + player.rank)}<div class="tm"><span>0:00</span><small></small></div>${side('r', 1, foe ? foe.name : fd.name, foe ? fd.name : fd.title)}`;
+  $('.hud').innerHTML = `${side('', 0, d.a ? player.name : F.f[0].base.name, d.a ? F.f[0].base.name : `${tr('Ранг', 'Rank')} ` + player.rank)}<div class="tm"><span>0:00</span><small></small></div>${side('r', 1, foe ? foe.name : fd.name, foe ? fd.name : fd.title)}`;
   $('.duel-portraits')?.remove();
   if (!d.view) ui.insertAdjacentHTML('beforeend', `<div class="duel-portraits" aria-hidden="true">${pt(F.f[0].base.id)}<b>VS</b>${pt(fd.id)}</div>`);
   tense = 0;
@@ -415,6 +457,8 @@ async function watch(index) {
   stage.speed = opt.speed;
   if (!switching) ui.insertAdjacentHTML('beforeend', '<aside class="damage-panel damage-live"></aside>');
   hud[0].updateMeter = bindMeter($('.damage-live'), F.f, d.a !== 0);
+  hud[0].stats = $('.combat-hero .hero-stats');
+  hud[0].ownFight = duels.find(pair => pair.a === 0).fight;
   if (!switching) {
     for (const other of duels) {
       if (other !== d) prepareView(other).catch(() => {}); // Повторная загрузка при выборе боя.
@@ -429,33 +473,33 @@ function STAT(f) {
   const S = (v, c, t, n) => v ? [c, t, n] : 0;
   const injury = f.injury + f.permInjury, barrier = f.barrier + f.permBarrier;
   return [
-    S(f.respite?.until, '#82efad', 'Час взаймы'),
-    S(f.potentUntil > fight.time + 1e-8, '#8fc4ff', 'Несокрушимый рубеж'),
-    S(f.sun, '#ffcb69', 'Второй рассвет'),
-    S(f.onlyAttackUntil > fight.time + 1e-8, '#ffae93', 'Клятва за гранью'),
-    S(f.guardT > 0, '#8fc4ff', 'щит'), S(f.furyT > 0, '#ff8a5c', 'ярость'),
-    S(f.frozenT > 0, '#8fe0ff', 'заморожен'), S(f.stoneT > 0, '#c9c9bd', 'камень'),
-    S(f.silT > 0, '#ff9a5a', 'немота'), S(f.stunT > 0 && !(f.frozenT > 0) && !(f.stoneT > 0), '#ffe066', 'оглушён'),
-    S(f.spinT > 0, '#ffc060', 'вихрь'), S(f.bleed >= 1, '#ff6a5a', 'кровь', f.bleed),
-    S(f.burnS >= 1, '#ff9440', 'ожог', f.burnS), S(f.poisonS >= 1, '#8fe04a', 'яд', f.poisonS),
-    S(f.frost >= 1, '#8fe0ff', 'иней', f.frost), S(f.fury >= 1, '#ff985a', 'пыл', f.fury),
-    S(injury >= 1, '#ff98ca', 'уязвимость', injury), S(barrier >= 1, '#ffd8a0', 'заслон', barrier),
-    S(f.wards.length, '#ffafbf', 'стражи', f.wards.length), S(f.chaos >= 1, '#d6a4ff', 'разлад', f.chaos),
-    S(f.chillS >= 1 && !(f.frozenT > 0), '#8fe0ff', 'холод', f.chillS), S(f.slowT > 0, '#8fb8c4', 'медленнее'),
-    S(f.base.id === 'azkar' && f.stack >= 1, '#ff5a50', 'души', f.stack),
-    S(f.base.id === 'gortak' && f.stack >= 1, '#b4d860', 'плоть', f.stack),
-    S(f.base.id === 'cassius' && f.stack >= 1, '#ffb060', 'строй', f.stack), S(f.windT > 0, '#ffe08a', 'ветер'),
+    S(f.respite?.until, '#82efad', TECH.art99.name),
+    S(f.potentUntil > fight.time + 1e-8, '#8fc4ff', TECH.art183.name),
+    S(f.sun, '#ffcb69', TECH.art246.name),
+    S(f.onlyAttackUntil > fight.time + 1e-8, '#ffae93', TECH.art20.name),
+    S(f.guardT > 0, '#8fc4ff', tr('щит', 'shield')), S(f.furyT > 0, '#ff8a5c', tr('ярость', 'rage')),
+    S(f.frozenT > 0, '#8fe0ff', tr('заморожен', 'frozen')), S(f.stoneT > 0, '#c9c9bd', tr('камень', 'petrified')),
+    S(f.silT > 0, '#ff9a5a', tr('немота', 'silenced')), S(f.stunT > 0 && !(f.frozenT > 0) && !(f.stoneT > 0), '#ffe066', tr('оглушён', 'stunned')),
+    S(f.spinT > 0, '#ffc060', tr('вихрь', 'whirlwind')), S(f.bleed >= 1, '#ff6a5a', tr('кровь', 'bleeding'), f.bleed),
+    S(f.burnS >= 1, '#ff9440', tr('ожог', 'burn'), f.burnS), S(f.poisonS >= 1, '#8fe04a', tr('яд', 'poison'), f.poisonS),
+    S(f.frost >= 1, '#8fe0ff', tr('иней', 'frost'), f.frost), S(f.fury >= 1, '#ff985a', tr('пыл', 'fury'), f.fury),
+    S(injury >= 1, '#ff98ca', tr('уязвимость', 'injury'), injury), S(barrier >= 1, '#ffd8a0', tr('заслон', 'barrier'), barrier),
+    S(f.wards.length, '#ffafbf', tr('стражи', 'wards'), f.wards.length), S(f.chaos >= 1, '#d6a4ff', tr('разлад', 'chaos'), f.chaos),
+    S(f.chillS >= 1 && !(f.frozenT > 0), '#8fe0ff', tr('холод', 'chill'), f.chillS), S(f.slowT > 0, '#8fb8c4', tr('медленнее', 'slowed')),
+    S(f.base.id === 'azkar' && f.stack >= 1, '#ff5a50', tr('души', 'souls'), f.stack),
+    S(f.base.id === 'gortak' && f.stack >= 1, '#b4d860', tr('плоть', 'flesh'), f.stack),
+    S(f.base.id === 'cassius' && f.stack >= 1, '#ffb060', tr('строй', 'formation'), f.stack), S(f.windT > 0, '#ffe08a', tr('ветер', 'wind')),
   ].filter(Boolean);
 }
 const abilitySlots = { ability0: 0, ability1: 1, hook: 0, helix: 0, spin: 0, freeze: 0, static: 0 };
-const effectNames = { bleed: 'Кровотечение', burn: 'Ожог', poison: 'Яд', leech: 'Вампиризм', regen: 'Регенерация' };
+const effectNames = { bleed: tr('Кровотечение', 'Bleeding'), burn: tr('Ожог', 'Burn'), poison: tr('Яд', 'Poison'), leech: tr('Вампиризм', 'Lifesteal'), regen: tr('Регенерация', 'Regeneration') };
 function sourceInfo(base, key) {
   if (key === 'ward' || key === 'chaos') return [SCHOOLS[key].name, emblem(key)];
   const card = TECH[key] || RELIC[key];
   if (card) return [card.name, ic(key)];
-  if (key === 'attack') return ['Удары', '<svg viewBox="0 0 24 24"><path d="M8 14 18 4l3-1-1 4L10 17M5 12l7 7M4 20l4-4"/></svg>'];
-  if (key === 'sky') return ['Молния с неба', esv('storm')];
-  if (key === 'heat' || key === 'moon') return [key === 'heat' ? 'Жара' : EVENTS.moon.name, esv(key)];
+  if (key === 'attack') return [tr('Удары', 'Attacks'), '<svg viewBox="0 0 24 24"><path d="M8 14 18 4l3-1-1 4L10 17M5 12l7 7M4 20l4-4"/></svg>'];
+  if (key === 'sky') return [tr('Молния с неба', 'Sky lightning'), esv('storm')];
+  if (key === 'heat' || key === 'moon') return [key === 'heat' ? tr('Жара', 'Heat') : EVENTS.moon.name, esv(key)];
   if (key === 'ult' || key === 'awake' || key === 'storm') return [key === 'ult' ? base.ult : base.aw.name, ic(base.id + 2)];
   if (key === 'skin') key = 'tal00';
   if (key.startsWith('tal')) return [base.tal[key[3]][key[4]].name, svg.tree];
@@ -517,15 +561,15 @@ function bindMeterMenu(panel, labels, change) {
   });
 }
 function bindMeter(panel, fighters, spectating, previous = false) {
-  const labels = spectating ? fighters.flatMap(f => [`Урон · ${f.base.name}`, `Лечение · ${f.base.name}`]) :
-    ['Ваш урон', 'Ваше лечение', 'Урон врага', 'Лечение врага'];
-  const title = previous ? 'Прошлый бой' : 'Текущий бой';
-  panel.innerHTML = `${previous && fighters.length > 1 ? `<small>${title} · ${fighters[1].base.name}</small>` : ''}<header>${fighters.length === 1 ? 'Урон · прошлый бой' :
-    `<button class="meter-trigger" popovertarget="meter-menu" title="${title}: урон и лечение"></button>
-     <div class="meter-menu" id="meter-menu" popover role="group" aria-label="${title}: урон и лечение">${labels.map((text, i) =>
+  const labels = spectating ? fighters.flatMap(f => [`${tr('Урон', 'Damage')} · ${f.base.name}`, `${tr('Лечение', 'Healing')} · ${f.base.name}`]) :
+    [tr('Ваш урон', 'Your damage'), tr('Ваше лечение', 'Your healing'), tr('Урон врага', 'Enemy damage'), tr('Лечение врага', 'Enemy healing')];
+  const title = previous ? tr('Прошлый бой', 'Last fight') : tr('Текущий бой', 'Current fight');
+  panel.innerHTML = `${previous && fighters.length > 1 ? `<small>${title} · ${fighters[1].base.name}</small>` : ''}<header>${fighters.length === 1 ? tr('Урон · прошлый бой', 'Damage · last fight') :
+    `<button class="meter-trigger" popovertarget="meter-menu" title="${title}: ${tr('урон и лечение', 'damage and healing')}"></button>
+     <div class="meter-menu" id="meter-menu" popover role="group" aria-label="${title}: ${tr('урон и лечение', 'damage and healing')}">${labels.map((text, i) =>
        `<button><svg aria-hidden="true" viewBox="0 0 24 24">${i % 2 ? '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>' : '<path d="M8 14 18 4l3-1-1 4L10 17M5 12l7 7M4 20l4-4"/>'}</svg>${text}</button>`
      ).join('')}</div>`}
-    <b></b></header><div class="meter-list" tabindex="0" aria-label="${title}: источники"></div>`;
+    <b></b></header><div class="meter-list" tabindex="0" aria-label="${title}: ${tr('источники', 'sources')}"></div>`;
   const list = panel.querySelector('.meter-list'), count = panel.querySelector('header b');
   let last;
   function update() {
@@ -537,7 +581,7 @@ function bindMeter(panel, fighters, spectating, previous = false) {
     count.textContent = Math.round(total);
     list.innerHTML = sources.map(([k, v]) =>
       `<div class="damage-line" style="--share:${100 * v / total}%">${sourceRow(f.base, k, v, total)}</div>`
-    ).join('') || (healing ? 'Нет лечения' : 'Нет урона');
+    ).join('') || (healing ? tr('Нет лечения', 'No healing') : tr('Нет урона', 'No damage'));
   }
   if (fighters.length > 1) bindMeterMenu(panel, labels, () => {
     last = undefined;
@@ -559,15 +603,21 @@ const FP = { x: 0, y: 0 }; let hud = null, hudT = 0; function updHud(dt) {
         o.disabled = !!d.a;
         ui.querySelectorAll(`[data-a="watch:${i}"]`).forEach(button => {
           button.disabled = !!d.a;
-          button.querySelector('.duel-state').textContent = d.a ? 'Бой окончен' : 'К итогам';
+          button.querySelector('.duel-state').textContent = d.a ? tr('Бой окончен', 'Fight over') : tr('К итогам', 'Results');
         });
       }
     });
   }
   if (screen !== 'fight' || !fight || !hud) return; fight.f.forEach((f, i) => { const H = hud[i], on = !fight.over && stage.head2?.(i, FP); H.f.style.opacity = on ? 1 : 0; if (on) FP.y = Math.max(FP.y, innerHeight < 520 ? 74 : 122); if (on) H.f.style.transform = `translate(${FP.x}px,${FP.y}px)`; }); if ((hudT += dt) < .05) return; hudT = 0;
   fight.f.forEach((f, i) => { const H = hud[i], x = Math.max(0, f.hp / f.max); H.h.style.transform = H.d.style.transform = H.fh.style.transform = `scaleX(${x})`; H.s.style.transform = `scaleX(${Math.min(1, (f.shieldS + (f.wardS || 0)) / f.max)})`; H.e.style.transform = H.fe.style.transform = `scaleX(${Math.min(1, f.energy / 100)})`; H.n.textContent = `${Math.ceil(Math.max(0, f.hp))} / ${Math.round(f.max)}`; const v = STAT(f).map(a => `<span style="--c:${a[0]}">${a[1]}${a[2] ? ' ' + Math.round(a[2]) : ''}</span>`).join(''); if (v !== H.v) H.st.innerHTML = H.v = v; });
-  const t = ui.querySelector('.tm'), q = Math.floor(fight.time); t.firstChild.textContent = `0:${String(q).padStart(2, '0')}`; if (q > 59) t.firstChild.textContent = `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; t.lastChild.textContent = fight.time > fight.heat ? 'жара' : '';
+  const t = ui.querySelector('.tm'), q = Math.floor(fight.time); t.firstChild.textContent = `0:${String(q).padStart(2, '0')}`; if (q > 59) t.firstChild.textContent = `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; t.lastChild.textContent = fight.time > fight.heat ? tr('жара', 'heat') : '';
   const me = fight.f[0], low = !fight.over && me.hp / me.max < .28, hot = !fight.over && Math.min(...fight.f.map(f => f.hp / f.max)) < .35; $('#vig').classList.toggle('on', low); if (hot && !tense && !g.trial) { tense = 1; audio.music(3); }
+  const { stats, ownFight } = hud[0];
+  const strip = statStrip(...ownFight.f);
+  if (hud[0].lastStats !== strip) {
+    stats.innerHTML = strip;
+    hud[0].lastStats = strip;
+  }
   hud[0].updateMeter();
 }
 const pool = [], P = { x: 0, y: 0 }; const slot = []; function floatText(i, txt, c, big, dy = 0) { if (!stage.screen(i, P)) return; const e = pool.pop() || document.createElement('span'); e.textContent = txt; e.style.color = c; e.className = big ? 'bg' : ''; $('#nums').append(e); const wd = e.offsetWidth, k0 = big ? Math.min(1.4, (innerWidth - 16) / wd) : 1.1, hw = wd * (big ? k0 / 2 : .55) + 6, x = Math.max(hw, Math.min(innerWidth - hw, P.x + (Math.random() - .5) * 70)), y = P.y + dy; const a = e.animate([{ transform: `translate(${x}px,${y}px) translate(-50%,0) scale(${k0})`, opacity: 1 }, { transform: `translate(${x}px,${y - 26}px) translate(-50%,0) scale(1)`, opacity: 1, offset: .55 }, { transform: `translate(${x}px,${y - 48}px) translate(-50%,0)`, opacity: 0 }], { duration: 900 / Math.max(1, opt.speed * .7), easing: 'ease-out' }); a.onfinish = () => { e.remove(); pool.push(e); }; }
@@ -591,10 +641,10 @@ function done() {
   const heals = F.f.map(f => combatStats(f, 'healing'));
   const maxTotal = Math.max(...sides.map(s => s.total)) || 1;
   const meter = (v, max) => `<div class="recap-meter" aria-hidden="true"><i style="width:${100 * v / max}%"></i></div>`;
-  const seconds = F.time.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+  const seconds = F.time.toLocaleString(language, { maximumFractionDigits: 1 });
   const summary = ({ f, total }, side) => `<div class="recap-side">
-    <div class="recap-name">${pt(f.base.id)}<div><small>${side ? 'Соперник' : 'Вы'}</small><b>${f.base.name}</b></div></div>
-    <div class="recap-total">Урон <strong>${Math.round(total)}</strong></div>${meter(total, maxTotal)}
+    <div class="recap-name">${pt(f.base.id)}<div><small>${side ? tr('Соперник', 'Opponent') : tr('Вы', 'You')}</small><b>${f.base.name}</b></div></div>
+    <div class="recap-total">${tr('Урон', 'Damage')} <strong>${Math.round(total)}</strong></div>${meter(total, maxTotal)}
   </div>`;
   const stat = (label, value) => `<div class="recap-stat"><b>${value(sides[0])}</b><span>${label}</span><b>${value(sides[1])}</b></div>`;
   const breakdown = (pair, empty) => {
@@ -604,47 +654,47 @@ function done() {
     ).join('') || empty}</div>`).join('');
   };
   const result = wasTrial
-    ? (w ? 'Испытание пройдено.' : 'Испытание не пройдено. Здоровье не потеряно.')
-    : (w ? 'Соперник повержен.' : `Вы теряете ${me.d} здоровья. Осталось ${g.me.life}.`);
+    ? (w ? `${tr('Испытание пройдено', 'Trial won')}.` : `${tr('Испытание не пройдено. Здоровье не потеряно', 'Trial lost. No HP lost')}.`)
+    : (w ? `${tr('Соперник повержен', 'Opponent defeated')}.` : `${tr('Вы теряете', 'You lose')} ${me.d} ${tr('здоровья. Осталось', 'HP. Remaining')} ${g.me.life}.`);
   open(`<div class="recap">
-    <div class="recap-heading"><h2 class="${w ? 'win' : 'los'}">${w ? 'Победа' : 'Поражение'}</h2><span>Бой · ${seconds} с</span></div>
-    <p class="lead">${result}${r.rev ? ' Реванш взят!' : ''}${w && g.me.streak >= 3 ? ` Серия: ${g.me.streak} ${pl(g.me.streak, 'победа', 'победы', 'побед')} подряд.` : ''}${out.length ? ` Выбывают: ${out.join(', ')}.` : ''}</p>
+    <div class="recap-heading"><h2 class="${w ? 'win' : 'los'}">${w ? tr('Победа', 'Victory') : tr('Поражение', 'Defeat')}</h2><span>${tr('Бой', 'Battle')} · ${seconds} ${tr('с', 's')}</span></div>
+    <p class="lead">${result}${r.rev ? ` ${tr('Реванш взят', 'Revenge')}!` : ''}${w && g.me.streak >= 3 ? ` ${tr('Серия', 'Streak')}: ${g.me.streak} ${pl(g.me.streak, tr('победа', 'win'), tr('победы', 'wins'), tr('побед', 'wins'))} ${tr('подряд', 'in a row')}.` : ''}${out.length ? ` ${tr('Выбывают', 'Eliminated')}: ${out.join(', ')}.` : ''}</p>
     <div class="recap-pair">${sides.map(summary).join('')}</div>
     <div class="recap-stats">
-      ${stat('Урон в секунду', ({ total }) => F.time ? Math.round(total / F.time) : 0)}
-      ${stat('Лечение', ({ f }) => Math.round(f.healed))}
-      ${stat('Здоровье', ({ f }) => `${Math.ceil(f.hp)} / ${Math.round(f.max)}`)}
+      ${stat(tr('Урон в секунду', 'Damage per second'), ({ total }) => F.time ? Math.round(total / F.time) : 0)}
+      ${stat(tr('Лечение', 'Healing'), ({ f }) => Math.round(f.healed))}
+      ${stat(tr('Здоровье', 'Health'), ({ f }) => `${Math.ceil(f.hp)} / ${Math.round(f.max)}`)}
     </div>
-    <h3>Источники урона</h3>
-    <div class="recap-pair">${breakdown(sides, 'Нет урона')}</div>
-    <h3>Источники лечения</h3>
-    <div class="recap-pair">${breakdown(heals, 'Нет лечения')}</div>
-    <p class="recap-note">Проценты — доля в уроне или лечении бойца. Учтены урон по щитам и только восстановленное здоровье.</p>
-    ${g.over ? '' : `<div class="sum"><span>Доход <b class="g">${i.base}</b></span>${w ? `<span>За победу <b class="g">${1 + (ev === 'gold' ? 4 : ev === 'feud' ? 3 : 0)}</b></span>` : ''}${r.rev ? '<span>Реванш <b class="g">2</b></span>' : ''}${me.pity ? `<span>Утешение <b class="g">${me.pity}</b></span>` : ''}${i.interest ? `<span>Процент <b class="g">${i.interest}</b></span>` : ''}${i.streak ? `<span>Серия <b class="g">${i.streak}</b></span>` : ''}${i.relic ? `<span>Монета <b class="g">${i.relic}</b></span>` : ''}${bet ? `<span>${bet.won ? `Ставка сыграла <b class="g">${bet.pay}</b>` : 'Ставка не сыграла'}</span>` : ''}</div>`}
-    <div class="end"><button class="b go" data-a="${g.over ? 'final' : 'next'}">${g.over ? 'К итогам' : 'Дальше'}</button></div>
+    <h3>${tr('Источники урона', 'Damage sources')}</h3>
+    <div class="recap-pair">${breakdown(sides, tr('Нет урона', 'No damage'))}</div>
+    <h3>${tr('Источники лечения', 'Healing sources')}</h3>
+    <div class="recap-pair">${breakdown(heals, tr('Нет лечения', 'No healing'))}</div>
+    <p class="recap-note">${tr('Проценты — доля в уроне или лечении бойца. Учтены урон по щитам и только восстановленное здоровье', 'Percentages show each source’s share of damage or healing. Damage includes shields. Healing counts only HP restored')}.</p>
+    ${g.over ? '' : `<div class="sum"><span>${tr('Доход', 'Income')} <b class="g">${i.base}</b></span>${w ? `<span>${tr('За победу', 'Victory')} <b class="g">${1 + (ev === 'gold' ? 4 : ev === 'feud' ? 3 : 0)}</b></span>` : ''}${r.rev ? `<span>${tr('Реванш', 'Revenge')} <b class="g">2</b></span>` : ''}${me.pity ? `<span>${tr('Утешение', 'Consolation')} <b class="g">${me.pity}</b></span>` : ''}${i.interest ? `<span>${tr('Процент', 'Interest')} <b class="g">${i.interest}</b></span>` : ''}${i.streak ? `<span>${tr('Серия', 'Streak')} <b class="g">${i.streak}</b></span>` : ''}${i.relic ? `<span>${tr('Монета', 'Coin')} <b class="g">${i.relic}</b></span>` : ''}${bet ? `<span>${bet.won ? `${tr('Ставка сыграла', 'Bet won')} <b class="g">${bet.pay}</b>` : tr('Ставка не сыграла', 'Bet lost')}</span>` : ''}</div>`}
+    <div class="end"><button class="b go" data-a="${g.over ? 'final' : 'next'}">${g.over ? tr('К итогам', 'Results') : tr('Дальше', 'Continue')}</button></div>
   </div>`, true);
 }
 function final() {
   const n = g.place, best = store.get('best', 9), r = g.fin, L = LEAGUES[r.lg], up = r.lg > r.lg0, dl = r.lp - r.lp0, top = r.lg === LEAGUES.length - 1, k = top ? 1 : (r.lp % STEP) / STEP, T = Object.entries(g.me.techs), f = FIGHTER[g.me.fighter]; if (n < best) store.set('best', n); store.del('run'); if (up || r.m.l > r.m0.l || r.ach.length) audio.play('level');
-  open(`<h2 class="${n <= 4 ? 'win' : ''}">${n === 1 ? 'Вы чемпион арены' : `${n}-е место`}</h2><p class="lead">${up ? `Новая лига: <b style="color:${L.c}">${L.name}</b>. Соперники станут умнее. ` : n === 1 ? 'Семь соперников пали. ' : n <= 4 ? 'Достойный результат. ' : 'Попробуйте другие таланты или героя, который сильнее против этих соперников. '}Раундов: ${g.last?.round ?? g.round - 1}, побед: ${g.me.wins}. Лучшее место: ${Math.min(best, n)}.</p>
+  open(`<h2 class="${n <= 4 ? 'win' : ''}">${n === 1 ? tr('Вы чемпион арены', 'Arena champion') : `${tr(`${n}-е место`, `Place: ${n}`)}`}</h2><p class="lead">${up ? `${tr('Новая лига', 'New league')}: <b style="color:${L.c}">${L.name}</b>. ${tr('Соперники станут умнее', 'Opponents will be smarter')}. ` : n === 1 ? `${tr('Семь соперников пали', 'All seven opponents defeated')}. ` : n <= 4 ? `${tr('Достойный результат', 'Well played')}. ` : `${tr('Попробуйте другие таланты или героя, который сильнее против этих соперников', 'Try different talents or a hero who counters these opponents')}. `}${tr('Раундов', 'Rounds')}: ${g.last?.round ?? g.round - 1}, ${tr('побед', 'wins')}: ${g.me.wins}. ${tr('Лучшее место', 'Best finish')}: ${Math.min(best, n)}.</p>
   <div class="pgr" style="--h:${L.c}"><span><b>${L.name}</b><em class="${dl < 0 ? 'mi' : ''}">${dl > 0 ? '+' : ''}${dl}</em></span>${bar('gd', k, top ? `${r.lp}` : `${r.lp % STEP} / ${STEP}`)}</div>
-  <div class="pgr" style="--h:${f.c}"><span><b>${f.name}: мастерство ${r.m.l}</b><em>+${r.gain + r.ach.length * ACH_XP}</em></span>${bar('gd', r.m.need ? r.m.xp / r.m.need : 1, r.m.need ? `${r.m.xp} / ${r.m.need}` : 'предел')}</div>${r.m.l > r.m0.l ? Array.from({ length: r.m.l - r.m0.l }, (_, i) => PERKS[r.m0.l + 1 + i]).filter(Boolean).map(t => `<p class="perk">Открыто: ${t}.</p>`).join('') : ''}
-  ${r.ach.length ? `<h3>Новые достижения</h3>${r.ach.map(x => `<div class="ach on"><b>${x.name}</b><span>${x.d}</span></div>`).join('')}` : ''}<div class="inv fin">${T.map(([id, l]) => ic(id, l, '', SCHOOLS[TECH[id].school].color)).join('')}</div><div class="end"><button class="b" data-a="menu">Сменить героя</button><button class="b go" data-a="again">Ещё матч</button></div>`, true);
+  <div class="pgr" style="--h:${f.c}"><span><b>${f.name}: ${tr('мастерство', 'mastery')} ${r.m.l}</b><em>+${r.gain + r.ach.length * ACH_XP}</em></span>${bar('gd', r.m.need ? r.m.xp / r.m.need : 1, r.m.need ? `${r.m.xp} / ${r.m.need}` : tr('предел', 'cap'))}</div>${r.m.l > r.m0.l ? Array.from({ length: r.m.l - r.m0.l }, (_, i) => PERKS[r.m0.l + 1 + i]).filter(Boolean).map(t => `<p class="perk">${tr('Открыто', 'Unlocked')}: ${t}.</p>`).join('') : ''}
+  ${r.ach.length ? `<h3>${tr('Новые достижения', 'New achievements')}</h3>${r.ach.map(x => `<div class="ach on"><b>${x.name}</b><span>${x.d}</span></div>`).join('')}` : ''}<div class="inv fin">${T.map(([id, l]) => ic(id, l, '', SCHOOLS[TECH[id].school].color)).join('')}</div><div class="end"><button class="b" data-a="menu">${tr('Сменить героя', 'Change hero')}</button><button class="b go" data-a="again">${tr('Ещё матч', 'Play again')}</button></div>`, true);
 }
 function profw() {
   const lg = leagueOf(prof.lp), L = LEAGUES[lg], got = ACH.filter(x => prof.a[x.id]).length, hs = Object.entries(prof.h).filter(([k]) => FIGHTER[k]).sort((a, b) => b[1] - a[1]), last = lg === LEAGUES.length - 1;
-  open(`<div class="lgs">${LEAGUES.map(x => `<span class="${x.i === lg ? 'on' : x.i < lg ? 'was' : ''}" style="--c:${x.c}"><i></i>${x.name}</span>`).join('')}</div><div class="pgr" style="--h:${L.c}"><span><b>${L.name}</b></span>${bar('gd', last ? 1 : (prof.lp % STEP) / STEP, last ? `${prof.lp}` : `${prof.lp % STEP} / ${STEP}`)}</div><p>Места с 1-го по 4-е поднимают в лиге, с 5-го по 8-е опускают. Из взятой лиги не выпадают, но соперники в ней сильнее.</p>
-  <div class="nums"><span><b>${prof.games}</b>матчей</span><span><b>${prof.first}</b>первых мест</span><span><b>${prof.wins}</b>побед в боях</span><span><b>${prof.parry}</b>отражено</span></div>
-  ${hs.length ? `<h3>Мастерство героев</h3>${hs.map(([k, x]) => { const m = mastery(x); return `<div class="li ms">${pt(k)}<div class="pgr" style="--h:${FIGHTER[k].c}"><span><b>${FIGHTER[k].name}, ${m.l}</b></span>${bar('gd', m.need ? m.xp / m.need : 1, m.need ? `${m.xp} / ${m.need}` : 'предел')}</div></div>`; }).join('')}` : ''}<h3>Что даёт мастерство</h3>${Object.entries(PERKS).map(([l, t]) => `<div class="li"><b class="tn">${l}</b><p>${t[0].toUpperCase() + t.slice(1)}</p><span></span></div>`).join('')}
-  <h3>Достижения: ${got} из ${ACH.length}</h3><div class="achs">${ACH.map(x => `<div class="ach ${prof.a[x.id] ? 'on' : ''}"><b>${x.name}</b><span>${x.d}</span>${prof.a[x.id] || x.n < 2 ? '' : `<em>${Math.min(x.n, x.f(prof))} / ${x.n}</em>`}</div>`).join('')}</div>${endb}`);
+  open(`<div class="lgs">${LEAGUES.map(x => `<span class="${x.i === lg ? 'on' : x.i < lg ? 'was' : ''}" style="--c:${x.c}"><i></i>${x.name}</span>`).join('')}</div><div class="pgr" style="--h:${L.c}"><span><b>${L.name}</b></span>${bar('gd', last ? 1 : (prof.lp % STEP) / STEP, last ? `${prof.lp}` : `${prof.lp % STEP} / ${STEP}`)}</div><p>${tr('Места с 1-го по 4-е поднимают в лиге, с 5-го по 8-е опускают. Из взятой лиги не выпадают, но соперники в ней сильнее', 'Finishing in the top four earns league points. The bottom four lose points. You cannot drop a league, but opponents get stronger as you climb')}.</p>
+  <div class="nums"><span><b>${prof.games}</b>${tr('матчей', 'matches')}</span><span><b>${prof.first}</b>${tr('первых мест', 'first places')}</span><span><b>${prof.wins}</b>${tr('побед в боях', 'fights won')}</span><span><b>${prof.parry}</b>${tr('отражено', 'parries')}</span></div>
+  ${hs.length ? `<h3>${tr('Мастерство героев', 'Hero mastery')}</h3>${hs.map(([k, x]) => { const m = mastery(x); return `<div class="li ms">${pt(k)}<div class="pgr" style="--h:${FIGHTER[k].c}"><span><b>${FIGHTER[k].name}, ${m.l}</b></span>${bar('gd', m.need ? m.xp / m.need : 1, m.need ? `${m.xp} / ${m.need}` : tr('предел', 'cap'))}</div></div>`; }).join('')}` : ''}<h3>${tr('Что даёт мастерство', 'Mastery rewards')}</h3>${Object.entries(PERKS).map(([l, t]) => `<div class="li"><b class="tn">${l}</b><p>${t[0].toUpperCase() + t.slice(1)}</p><span></span></div>`).join('')}
+  <h3>${tr('Достижения', 'Achievements')}: ${got} ${tr('из', 'of')} ${ACH.length}</h3><div class="achs">${ACH.map(x => `<div class="ach ${prof.a[x.id] ? 'on' : ''}"><b>${x.name}</b><span>${x.d}</span>${prof.a[x.id] || x.n < 2 ? '' : `<em>${Math.min(x.n, x.f(prof))} / ${x.n}</em>`}</div>`).join('')}</div>${endb}`);
 }
 // ---------- окна
-function open(h, lock) { modal.classList.toggle('in', modal.hidden); modal.innerHTML = `<div class="box" role="dialog" aria-modal="true">${lock ? '' : `<i class="grab"></i><button class="x" data-a="close" aria-label="Закрыть">${svg.x}</button>`}${h}</div>`; modal.dataset.lock = lock ? 1 : ''; modal.hidden = false; (modal.querySelector('.end .go') || modal.querySelector('.end .b:last-child') || modal.querySelector('button'))?.focus({ preventScroll: true }); }
+function open(h, lock) { modal.classList.toggle('in', modal.hidden); modal.innerHTML = `<div class="box" role="dialog" aria-modal="true">${lock ? '' : `<i class="grab"></i><button class="x" data-a="close" aria-label="${tr('Закрыть', 'Close')}">${svg.x}</button>`}${h}</div>`; modal.dataset.lock = lock ? 1 : ''; modal.hidden = false; (modal.querySelector('.end .go') || modal.querySelector('.end .b:last-child') || modal.querySelector('button'))?.focus({ preventScroll: true }); }
 const close = () => { modal.hidden = true; }; const endb = '';
-function herow() { const f = FIGHTER[sel]; open(`<div class="li hd">${pt(f.id)}<div><h2>${f.name}</h2><p>${f.title}. ${f.role}</p></div></div>${[0, 1, 2].map(i => { const a = abil(f, i); return `<div class="li">${ic(f.id + i, 0, i === 2 ? 'ult' : '')}<p><b>${a.name}.</b> ${a.d}</p></div>`; }).join('')}<h3>Сильное и слабое</h3>${vsw(f)}<h3>Показатели</h3>${stats(f)}`); }
-function abilw(i) { const f = FIGHTER[g ? g.me.fighter : sel], a = abil(f, +i, g?.me.tal); open(`<div class="li hd">${ic(f.id + i, 0, i == 2 ? 'ult' : '')}<div><h2>${a.name}</h2><p>${i == 2 ? 'Коронный приём, 100 энергии' : 'Способность героя'}</p></div></div><p class="lead">${a.d}</p>${i == 2 ? `<div class="li">${ic(f.id + 2, 0, 'ult aw')}<p><b style="color:#ffe7a8">Пробуждение: ${f.aw.name}.</b> ${nb(f.aw.d)}${g?.me.aw ? ' Уже действует.' : ` Ранг ${AWAKE_RANK}, ${AWAKE_COST} золота, в дереве талантов.`}</p><span></span></div>` : ''}${endb}`); }
+function herow() { const f = FIGHTER[sel]; open(`<div class="li hd">${pt(f.id)}<div><h2>${f.name}</h2><p>${f.title}. ${f.role}</p></div></div>${[0, 1, 2].map(i => { const a = abil(f, i); return `<div class="li">${ic(f.id + i, 0, i === 2 ? 'ult' : '')}<p><b>${a.name}.</b> ${a.d}</p></div>`; }).join('')}<h3>${tr('Сильное и слабое', 'Strengths and weaknesses')}</h3>${vsw(f)}<h3>${tr('Показатели', 'Stats')}</h3>${stats(f)}`); }
+function abilw(i) { const f = FIGHTER[g ? g.me.fighter : sel], a = abil(f, +i, g?.me.tal); open(`<div class="li hd">${ic(f.id + i, 0, i == 2 ? 'ult' : '')}<div><h2>${a.name}</h2><p>${i == 2 ? tr('Коронный приём, 100 энергии', 'Ultimate, 100 energy') : tr('Способность героя', 'Hero ability')}</p></div></div><p class="lead">${a.d}</p>${i == 2 ? `<div class="li">${ic(f.id + 2, 0, 'ult aw')}<p><b style="color:#ffe7a8">${tr('Пробуждение', 'Awakening')}: ${f.aw.name}.</b> ${nb(f.aw.d)}${g?.me.aw ? ` ${tr('Уже действует', 'Already active')}.` : ` ${tr('Ранг', 'Rank')} ${AWAKE_RANK}, ${AWAKE_COST} ${tr('золота, в дереве талантов', 'gold in the talent tree')}.`}</p><span></span></div>` : ''}${endb}`); }
 function tree() { const f = FIGHTER[g ? g.me.fighter : sel], t = g?.me.tal || [], fk = g ? g.fork(g.me) : -1, row = i => { const o = c => { const T = f.tal[i][c], st = t[i] === c ? 'on' : t[i] != null ? 'off' : fk === i ? 'can' : ''; return `<button class="${st}" ${fk === i ? `data-a="tal:${i}${c}"` : 'tabindex="-1"'}><b>${T.name}</b><p>${T.d}</p></button>`; }; return `<div class="tr">${o(0)}<span class="n ${g && g.me.rank >= TALENT_RANKS[i] ? 'on' : ''}">${TALENT_RANKS[i]}</span>${o(1)}</div>`; };
-  open(`<div class="li hd">${pt(f.id)}<div><h2>${fk >= 0 ? 'Выберите талант' : 'Дерево талантов'}</h2><p>${f.name}. Развилки открываются на рангах ${TALENT_RANKS.join(', ')}</p></div></div><div class="treeb"><button class="aw ${g?.me.aw ? 'on' : g?.canWake(g.me) ? 'can' : ''}" ${g && g.canWake(g.me) ? 'data-a="wake"' : 'tabindex="-1"'}>${ic(f.id + 2, 0, 'ult aw')}<span><b>Пробуждение: ${f.aw.name}</b><p>${nb(f.aw.d)}</p></span>${g?.me.aw ? '' : `<em>${g && g.canWake(g.me) ? `<span class="g">${AWAKE_COST}</span>` : `ранг ${AWAKE_RANK}`}</em>`}</button><div class="cap"><span>Закрыть слабость</span><span>Усилить сильное</span></div>${[2, 1, 0].map(row).join('')}</div>${fk >= 0 ? '<div class="end"><button class="b" data-a="close">Решить позже</button></div>' : ''}`); }
+  open(`<div class="li hd">${pt(f.id)}<div><h2>${fk >= 0 ? tr('Выберите талант', 'Choose a talent') : tr('Дерево талантов', 'Talent tree')}</h2><p>${f.name}. ${tr('Развилки открываются на рангах', 'Choices unlock at ranks')} ${TALENT_RANKS.join(', ')}</p></div></div><div class="treeb"><button class="aw ${g?.me.aw ? 'on' : g?.canWake(g.me) ? 'can' : ''}" ${g && g.canWake(g.me) ? 'data-a="wake"' : 'tabindex="-1"'}>${ic(f.id + 2, 0, 'ult aw')}<span><b>${tr('Пробуждение', 'Awakening')}: ${f.aw.name}</b><p>${nb(f.aw.d)}</p></span>${g?.me.aw ? '' : `<em>${g && g.canWake(g.me) ? `<span class="g">${AWAKE_COST}</span>` : `${tr('ранг', 'rank')} ${AWAKE_RANK}`}</em>`}</button><div class="cap"><span>${tr('Закрыть слабость', 'Cover a weakness')}</span><span>${tr('Усилить сильное', 'Build on a strength')}</span></div>${[2, 1, 0].map(row).join('')}</div>${fk >= 0 ? `<div class="end"><button class="b" data-a="close">${tr('Решить позже', 'Decide later')}</button></div>` : ''}`); }
 function overviewRelic(p, id) {
   const tier = p.rt[id] || 0, relic = RELIC[id];
   const name = `${relic.name} ${TIERN[tier]}`.trim();
@@ -688,11 +738,11 @@ function overview(tab = 'summary') {
   const keys = [...g.sch, ...Object.keys(SCHOOLS).filter(s => !g.sch.includes(s))];
   const headings = schools
     ? keys.map(s => `<th title="${SCHOOLS[s].name}" class="${g.sch.includes(s) ? '' : 'inactive'}">${emblem(s)}<small>${SCHOOLS[s].name}</small></th>`).join('')
-    : '<th>Урон при<br>победе</th><th>П / Пор.</th><th>Серия</th><th>Золото<br>сейчас / всего</th><th>Таланты</th><th>Ведущие школы</th><th>Приёмы</th><th>Реликвии</th><th>Пробуждение</th>';
+    : `<th>${tr('Урон при', 'Win')}<br>${tr('победе', 'damage')}</th><th>${tr('П / Пор', 'W / L')}.</th><th>${tr('Серия', 'Streak')}</th><th>${tr('Золото', 'Gold')}<br>${tr('сейчас / всего', 'now / total')}</th><th>${tr('Таланты', 'Talents')}</th><th>${tr('Ведущие школы', 'Top schools')}</th><th>${tr('Приёмы', 'Spells')}</th><th>${tr('Реликвии', 'Relics')}</th><th>${tr('Пробуждение', 'Awakening')}</th>`;
   const rows = order.map(p => {
     const f = FIGHTER[p.fighter];
-    const hero = `<th scope="row"><button data-a="scout:${p.id}" title="Подробнее: ${f.name}">
-      <strong>${p.life}</strong>${pt(f.id)}<span>${p.name}<small>${f.name} · ур. ${p.rank}</small></span></button></th>`;
+    const hero = `<th scope="row"><button data-a="scout:${p.id}" title="${tr('Подробнее', 'Details')}: ${f.name}">
+      <strong>${p.life}</strong>${pt(f.id)}<span>${p.name}<small>${f.name} · ${tr('ур', 'lv')}. ${p.rank}</small></span></button></th>`;
     const top = g.sch.filter(s => p.schoolPoints[s]).sort((a, b) => p.schoolPoints[b] - p.schoolPoints[a]).slice(0, 3);
     const talents = p.tal.map((c, i) => c == null ? '' : f.tal[i][c].name).filter(Boolean);
     const learned = Object.keys(p.techs);
@@ -700,118 +750,119 @@ function overview(tab = 'summary') {
       ? keys.map(s => `<td class="${g.sch.includes(s) ? '' : 'inactive'}">${p.schoolPoints[s] || '–'}</td>`).join('')
       : `<td>${winHit(p)}</td><td>${p.wins} / ${p.losses ?? '–'}</td><td class="${p.streak > 0 ? 'win' : 'los'}">${p.streak > 0 ? '+' : ''}${p.streak || '–'}</td>
         <td><span class="g">${p.gold}</span> / ${p.partialGold ? '≥' : ''}${p.earned}</td>
-        <td><button class="stat-tree" data-a="scout:${p.id}" title="${talents.join(' · ') || 'Нет талантов'}">${svg.tree}${talents.length}</button></td>
+        <td><button class="stat-tree" data-a="scout:${p.id}" title="${talents.join(' · ') || tr('Нет талантов', 'No talents')}">${svg.tree}${talents.length}</button></td>
         <td><div class="stat-strip">${top.map(s => `<span title="${SCHOOLS[s].name}">${emblem(s)}${p.schoolPoints[s]}</span>`).join('') || '–'}</div></td>
-        <td title="Активные / изученные">${learned.filter(id => inMatch(TECH[id])).length} / ${learned.length}</td>
+        <td title="${tr('Активные / изученные', 'Active / learned')}">${learned.filter(id => inMatch(TECH[id])).length} / ${learned.length}</td>
         <td><div class="stat-strip">${p.relics.map(id => overviewRelic(p, id)).join('') || '–'}</div></td>
-        <td>${p.aw ? 'Да' : '–'}</td>`;
+        <td>${p.aw ? tr('Да', 'Yes') : '–'}</td>`;
     return `<tr class="${!p.id ? 'self' : ''} ${p.life ? '' : 'out'}">${hero}${cells}</tr>`;
   }).join('');
-  open(`<section class="overview"><h2>Статистика · раунд ${g.round}</h2>
-    <div class="sg"><button class="b ${schools ? '' : 'on'}" data-a="overview:summary">Обзор</button><button class="b ${schools ? 'on' : ''}" data-a="overview:schools">Школы</button></div>
-    <div class="stat-scroll" tabindex="0"><table aria-label="Статистика игроков"><thead><tr><th>Игрок / герой</th>${headings}</tr></thead><tbody>${rows}</tbody></table></div>
-    <p>${schools ? 'Серым отмечены школы, закрытые на весь матч.' : 'Победы / поражения · Серия побед (+) или поражений (−) · Приёмы: активные / изученные. Золото включает стартовый запас, без перепродаж.'}
-    ${g.players.some(p => p.partialGold) && !schools ? '≥ — в старом сохранении учтена только часть дохода.' : ''}</p></section>`);
+  open(`<section class="overview"><h2>${tr('Статистика · раунд', 'Stats · round')} ${g.round}</h2>
+    <div class="sg"><button class="b ${schools ? '' : 'on'}" data-a="overview:summary">${tr('Обзор', 'Overview')}</button><button class="b ${schools ? 'on' : ''}" data-a="overview:schools">${tr('Школы', 'Schools')}</button></div>
+    <div class="stat-scroll" tabindex="0"><table aria-label="${tr('Статистика игроков', 'Player stats')}"><thead><tr><th>${tr('Игрок / герой', 'Player / hero')}</th>${headings}</tr></thead><tbody>${rows}</tbody></table></div>
+    <p>${schools ? `${tr('Серым отмечены школы, закрытые на весь матч', 'Gray schools are banned for the whole match')}.` : `${tr('Победы / поражения · Серия побед (+) или поражений', 'Wins / losses · Win (+) or loss streak')} (−) · ${tr('Приёмы: активные / изученные. Золото включает стартовый запас, без перепродаж', 'Spells: active / learned. Gold includes starting funds but excludes resales')}.`}
+    ${g.players.some(p => p.partialGold) && !schools ? `≥ — ${tr('в старом сохранении учтена только часть дохода', 'older save: only part of your income was recorded')}.` : ''}</p></section>`);
 }
 function bans() {
   const schools = Object.keys(SCHOOLS).filter(s => !g.sch.includes(s));
   const paused = Object.keys(g.me.techs).filter(id => !inMatch(TECH[id]));
-  open(`<h2>Баны на весь матч</h2><p class="lead">${BAN_RULE}</p>${schools.map(s => {
+  open(`<h2>${tr('Баны на весь матч', 'Match bans')}</h2><p class="lead">${BAN_RULE}</p>${schools.map(s => {
     const heroes = FIGHTERS.filter(f => f.love[0] === s).map(f => f.name);
     return `<div class="li">${emblem(s)}<b>${SCHOOLS[s].name}</b><span>${heroes.join(', ') || '—'}</span></div>`;
-  }).join('')}${paused.length ? '<h3>Не действуют в этом матче</h3>' : ''}
+  }).join('')}${paused.length ? `<h3>${tr('Не действуют в этом матче', 'Unavailable this match')}</h3>` : ''}
   ${paused.map(id => `<button class="b" data-a="tech:${id}">${ic(id)}${TECH[id].name}</button>`).join('')}${endb}`);
 }
 function repick() {
   const prev = FIGHTER[g.repick];
-  open(`<h2>Смена героя · раунд ${g.round}</h2><p class="lead">${prev.name} недоступен: школа «${SCHOOLS[prev.love[0]].name}» закрыта. Выберите свободного героя. Ранг, покупки и золото сохраняются.</p>
+  open(`<h2>${tr('Смена героя · раунд', 'Change hero · round')} ${g.round}</h2><p class="lead">${prev.name} ${tr('недоступен: школа', 'unavailable: school')} «${SCHOOLS[prev.love[0]].name}» ${tr('закрыта. Выберите свободного героя. Ранг, покупки и золото сохраняются', 'is banned. Choose another hero. You keep your rank, purchases and gold')}.</p>
     <div class="replacements">${g.replacements().map(f => `<button class="b" data-a="replace:${f.id}">${pt(f.id)}<span>${f.name}<small>${SCHOOLS[f.love[0]].name}</small></span></button>`).join('')}</div>`, true);
 }
 function ask() { if (g.repick) repick(); else if (g.landOffer) land(); else if (g.relicOffer) relic(); else if (g.fork(g.me) >= 0) tree(); else return false; return true; }
-function land() { open(`<h2>Голосование за землю</h2><p class="lead">Земля даёт бонус всем до конца матча. Ваш голос считается за два.</p><div class="rel">${g.landOffer.map(id => `<button data-a="vote:${id}">${ic(LAND[id].i)}<b>${LAND[id].name}</b><p>${nb(LAND[id].d)}</p></button>`).join('')}</div>`, true); }
-function voted(o) { const L = LAND[g.land]; open(`<h2>${L.name}</h2><p class="lead">${g.votes[0] === g.land ? 'Победила ваша земля.' : 'Соперники набрали больше голосов.'} Бонус действует до конца матча.</p><div class="rel vt">${o.map(id => `<div class="${id === g.land ? 'on' : ''}">${ic(LAND[id].i)}<b>${LAND[id].name}</b><p>${nb(LAND[id].d)}</p><span class="who">${g.votes.map((v, i) => (v === id ? `<span class="${i ? '' : 'me'}">${pt(g.players[i].fighter)}${i ? '' : '<em>×2</em>'}</span>` : '')).join('')}</span></div>`).join('')}</div><div class="end"><button class="b go" data-a="on">Дальше</button></div>`, true); }
+function land() { open(`<h2>${tr('Голосование за землю', 'Land vote')}</h2><p class="lead">${tr('Земля даёт бонус всем до конца матча. Ваш голос считается за два', 'The land grants everyone a bonus for the whole match. Your vote counts twice')}.</p><div class="rel">${g.landOffer.map(id => `<button data-a="vote:${id}">${ic(LAND[id].i)}<b>${LAND[id].name}</b><p>${nb(LAND[id].d)}</p></button>`).join('')}</div>`, true); }
+function voted(o) { const L = LAND[g.land]; open(`<h2>${L.name}</h2><p class="lead">${g.votes[0] === g.land ? `${tr('Победила ваша земля', 'Your land won')}.` : `${tr('Соперники набрали больше голосов', 'Your opponents got more votes')}.`} ${tr('Бонус действует до конца матча', 'The bonus lasts the entire match')}.</p><div class="rel vt">${o.map(id => `<div class="${id === g.land ? 'on' : ''}">${ic(LAND[id].i)}<b>${LAND[id].name}</b><p>${nb(LAND[id].d)}</p><span class="who">${g.votes.map((v, i) => (v === id ? `<span class="${i ? '' : 'me'}">${pt(g.players[i].fighter)}${i ? '' : '<em>×2</em>'}</span>` : '')).join('')}</span></div>`).join('')}</div><div class="end"><button class="b go" data-a="on">${tr('Дальше', 'Continue')}</button></div>`, true); }
 function relic() {
-  const prompt = g.relicOffer.length === 1 ? 'После поражения доступна одна реликвия. Нажмите, чтобы забрать её.' : 'Выберите одну из трёх реликвий.';
-  open(`<h2>Награда</h2><p class="lead">${prompt} Она останется до конца матча.</p><div class="rel">${g.relicOffer.map(r => `<button data-a="take:${r}">${ic(r)}<b>${RELIC[r].name} ${TIERN[g.relicK]}</b><p>${relicText(RELIC[r], g.relicK)}</p></button>`).join('')}</div>`, true);
+  const prompt = g.relicOffer.length === 1 ? `${tr('После поражения доступна одна реликвия. Нажмите, чтобы забрать её', 'After a loss, only one relic is available. Select it to claim it')}.` : `${tr('Выберите одну из трёх реликвий', 'Choose one of three relics')}.`;
+  open(`<h2>${tr('Награда', 'Reward')}</h2><p class="lead">${prompt} ${tr('Она останется до конца матча', 'You keep it for the rest of the match')}.</p><div class="rel">${g.relicOffer.map(r => `<button data-a="take:${r}">${ic(r)}<b>${RELIC[r].name} ${TIERN[g.relicK]}</b><p>${relicText(RELIC[r], g.relicK)}</p></button>`).join('')}</div>`, true);
 }
-function runew() { const r = RUNE[g.me.rune]; if (r) open(`<div class="li hd">${ic(r.i)}<div><h2>${r.name}</h2><p>Руна, одна покупка за раунд</p></div></div><p class="lead">${nb(r.d)}</p><div class="end"><button class="b go" data-a="rune" ${g.canRune(g.me) ? '' : 'disabled'}>Купить за ${r.cost}</button></div>`); }
+function runew() { const r = RUNE[g.me.rune]; if (r) open(`<div class="li hd">${ic(r.i)}<div><h2>${r.name}</h2><p>${tr('Руна, одна покупка за раунд', 'Rune, one purchase per round')}</p></div></div><p class="lead">${nb(r.d)}</p><div class="end"><button class="b go" data-a="rune" ${g.canRune(g.me) ? '' : 'disabled'}>${tr('Купить за', 'Buy for')} ${r.cost}</button></div>`); }
 function tech(id) {
   const p = g.me, t = TECH[id], l = p.techs[id];
   const links = t.schools.map(s => `<button class="school-link" data-a="school:${s}">${emblem(s)}${SCHOOLS[s].name} · ${schoolProgress(SCHOOLS[s], p.schoolPoints[s])}</button>`).join(' / ');
   open(`<div class="li">${ic(id, l, '', SCHOOLS[t.school].color)}<div><h2>${t.name}</h2>${links}, ${RARITY[t.r].name.toLowerCase()}</div></div>
-    <h3>Уровни · ${l}/${t.max}</h3>${Array.from({ length: t.max }, (_, i) => i + 1).map(k => `<div class="li"><b style="color:${k === l ? 'var(--gold)' : 'var(--dim)'}">${k}</b><p style="${k === l ? 'color:#fff' : ''}">${techText(t, k)}</p><span></span></div>`).join('')}
-    <p>При продаже очки и бонусы школ сохраняются.</p>
-    <div class="end"><button class="b" data-a="sell:${id}">Продать за <span class="g">${g.sellPrice(p, id)}</span></button></div>`);
+    <h3>${tr('Уровни', 'Levels')} · ${l}/${t.max}</h3>${Array.from({ length: t.max }, (_, i) => i + 1).map(k => `<div class="li"><b style="color:${k === l ? 'var(--gold)' : 'var(--dim)'}">${k}</b><p style="${k === l ? 'color:#fff' : ''}">${techText(t, k)}</p><span></span></div>`).join('')}
+    <p>${tr('При продаже очки и бонусы школ сохраняются', 'Selling keeps school points and bonuses')}.</p>
+    <div class="end"><button class="b" data-a="sell:${id}">${tr('Продать за', 'Sell for')} <span class="g">${g.sellPrice(p, id)}</span></button></div>`);
 }
 function scout(id) {
   const q = g.players[id], f = FIGHTER[q.fighter], rival = q !== g.me;
   const stats = p => makeFighter(g.build(p), 0);
   const mine = stats(g.me), m = rival ? stats(q) : mine;
-  const rows = [['max', 'Здоровье'], ['atk', 'Атака'], ['armor', 'Броня'], ['crit', 'Крит', '%'], ['dodge', 'Уклонение', '%']];
-  if (m.healFlat || mine.healFlat) rows.push(['healFlat', 'Бонус лечения']);
-  if (m.shieldS || mine.shieldS) rows.push(['shieldS', 'Щит на старте']);
-  if (m.barrier || mine.barrier) rows.push(['barrier', 'Заслон на старте']);
-  if (m.chaos || mine.chaos) rows.push(['chaos', 'Разлад на старте']);
+  const rows = [['max', tr('Здоровье', 'Health')], ...heroStats.map(([key, label, , , unit]) => [key, label, unit])];
+  if (m.healFlat || mine.healFlat) rows.push(['healFlat', tr('Бонус лечения', 'Healing bonus')]);
+  if (m.shieldS || mine.shieldS) rows.push(['shieldS', tr('Щит на старте', 'Starting shield')]);
+  if (m.barrier || mine.barrier) rows.push(['barrier', tr('Заслон на старте', 'Starting barrier')]);
+  if (m.chaos || mine.chaos) rows.push(['chaos', tr('Разлад на старте', 'Starting Chaos')]);
   const comparison = rows.map(([key, label, unit = '']) => {
-    const a = Math.round(mine[key]), b = Math.round(m[key]), diff = a - b;
-    return `<tr><th scope="row">${label}</th><td>${a}${unit}</td>${rival ? `<td>${b}${unit}</td>
-      <td class="${diff > 0 ? 'ahead' : diff < 0 ? 'behind' : ''}">${diff ? `${diff > 0 ? '+' : ''}${diff}${unit ? ' п.п.' : ''}` : '＝'}</td>` : ''}</tr>`;
+    const a = statValue(key, mine), b = statValue(key, m), diff = +(a - b).toFixed(2);
+    return `<tr><th scope="row">${label}</th><td>${num(a)}${unit}</td>${rival ? `<td>${num(b)}${unit}</td>
+      <td class="${diff > 0 ? 'ahead' : diff < 0 ? 'behind' : ''}">${diff ? `${diff > 0 ? '+' : ''}${num(diff)}${unit ? ` ${tr('п.п.', 'pp')}` : ''}` : '＝'}</td>` : ''}</tr>`;
   }).join('');
   const schools = Object.entries(q.schoolPoints).filter(([s]) => g.sch.includes(s)).sort((a, b) => b[1] - a[1]).map(([s, count]) => {
     const S = SCHOOLS[s], tier = schoolTier(s, count), next = S.at[tier];
     return `<div class="scout-school" style="border-color:${S.color}">
-      <p><b>${emblem(s)}${S.name} · ${schoolProgress(S, count)} · ур. ${tier}</b> — ${tier ? bonusText(S, tier) : 'бонус не активен'}</p>
-      <p>${next ? `При ${next} очк.: ${bonusText(S, tier + 1)}` : 'Максимальный бонус'}</p></div>`;
+      <p><b>${emblem(s)}${S.name} · ${schoolProgress(S, count)} · ${tr('ур', 'lv')}. ${tier}</b> — ${tier ? bonusText(S, tier) : tr('бонус не активен', 'no active bonus')}</p>
+      <p>${next ? `${tr('При', 'At')} ${next} ${tr('очк', 'pts')}.: ${bonusText(S, tier + 1)}` : tr('Максимальный бонус', 'Max bonus')}</p></div>`;
   }).join('');
-  open(`<div class="li">${pt(q.fighter)}<div><h2>${q.name}</h2><p>${f.name}. ${f.role}. Ранг ${q.rank}, побед ${q.wins}, серия ${q.streak > 0 ? '+' : ''}${q.streak}</p></div><b class="g">${q.gold}</b></div>
-    ${q.life ? `<p>Урон сопернику при победе: <b>${winHit(q)}</b>. ${g.trial ? 'В испытании здоровье матча не теряется.' : 'Зависит от оставшегося здоровья победителя и ранга соперника.'}</p>` : ''}
-    <table class="scout-stats"><thead><tr><th>До боя</th><th>Вы</th>${rival ? '<th>Враг</th><th>У вас ±</th>' : ''}</tr></thead><tbody>${comparison}</tbody></table>
-    ${q.aw ? `<p style="margin:6px 0"><b style="color:#ffe7a8">Пробуждён: ${f.aw.name}.</b> ${nb(f.aw.d)}</p>` : ''}${vsw(f)}
-    ${schools ? `<h3>Школы · ${q.name}</h3>${schools}` : ''}
-    <h3>Способности</h3>${[0, 1, 2].map(i => { const a = abil(f, i, q.tal); return `<div class="li">${ic(f.id + i)}<p><b style="color:#fff">${a.name}.</b> ${a.d}</p><span></span></div>`; }).join('')}
-    ${q.tal.some(c => c != null) ? `<h3>Таланты</h3>${q.tal.map((c, i) => c == null ? '' : `<div class="li"><b class="tn">${TALENT_RANKS[i]}</b><p><b style="color:#fff">${f.tal[i][c].name}.</b> ${f.tal[i][c].d}</p><span></span></div>`).join('')}` : ''}
-    <h3>Активные приёмы</h3>${Object.entries(q.techs).filter(([id]) => inMatch(TECH[id])).map(([t, l]) => `<div class="li">${ic(t, l, '', SCHOOLS[TECH[t].school].color)}<p><b style="color:#fff">${TECH[t].name}.</b> ${techText(TECH[t], l)}<br>${schoolLabels(TECH[t])}</p><span></span></div>`).join('') || '<p>Нет активных приёмов.</p>'}
-    ${q.relics.length ? `<h3>Реликвии</h3>${q.relics.map(r => `<div class="li">${ic(r)}<p><b style="color:#fff">${RELIC[r].name}.</b> ${RELIC[r].d}</p><span></span></div>`).join('')}` : ''}${endb}`);
+  open(`<div class="li">${pt(q.fighter)}<div><h2>${q.name}</h2><p>${f.name}. ${f.role}. ${tr('Ранг', 'Rank')} ${q.rank}, ${tr('побед', 'wins')} ${q.wins}, ${tr('серия', 'streak')} ${q.streak > 0 ? '+' : ''}${q.streak}</p></div><b class="g">${q.gold}</b></div>
+    ${q.life ? `<p>${tr('Урон сопернику при победе', 'Damage to opponent on victory')}: <b>${winHit(q)}</b>. ${g.trial ? `${tr('В испытании здоровье матча не теряется', 'Trials cost no match HP')}.` : `${tr('Зависит от оставшегося здоровья победителя и ранга соперника', 'Depends on the winner’s remaining HP and the opponent’s rank')}.`}</p>` : ''}
+    <table class="scout-stats"><thead><tr><th>${tr('До боя', 'Before battle')}</th><th>${tr('Вы', 'You')}</th>${rival ? `<th>${tr('Враг', 'Enemy')}</th><th>${tr('У вас', 'You')} ±</th>` : ''}</tr></thead><tbody>${comparison}</tbody></table>
+    ${q.aw ? `<p style="margin:6px 0"><b style="color:#ffe7a8">${tr('Пробуждён', 'Awakened')}: ${f.aw.name}.</b> ${nb(f.aw.d)}</p>` : ''}${vsw(f)}
+    ${schools ? `<h3>${tr('Школы', 'Schools')} · ${q.name}</h3>${schools}` : ''}
+    <h3>${tr('Способности', 'Abilities')}</h3>${[0, 1, 2].map(i => { const a = abil(f, i, q.tal); return `<div class="li">${ic(f.id + i)}<p><b style="color:#fff">${a.name}.</b> ${a.d}</p><span></span></div>`; }).join('')}
+    ${q.tal.some(c => c != null) ? `<h3>${tr('Таланты', 'Talents')}</h3>${q.tal.map((c, i) => c == null ? '' : `<div class="li"><b class="tn">${TALENT_RANKS[i]}</b><p><b style="color:#fff">${f.tal[i][c].name}.</b> ${f.tal[i][c].d}</p><span></span></div>`).join('')}` : ''}
+    <h3>${tr('Активные приёмы', 'Active spells')}</h3>${Object.entries(q.techs).filter(([id]) => inMatch(TECH[id])).map(([t, l]) => `<div class="li">${ic(t, l, '', SCHOOLS[TECH[t].school].color)}<p><b style="color:#fff">${TECH[t].name}.</b> ${techText(TECH[t], l)}<br>${schoolLabels(TECH[t])}</p><span></span></div>`).join('') || `<p>${tr('Нет активных приёмов', 'No active spells')}.</p>`}
+    ${q.relics.length ? `<h3>${tr('Реликвии', 'Relics')}</h3>${q.relics.map(r => `<div class="li">${ic(r)}<p><b style="color:#fff">${RELIC[r].name}.</b> ${RELIC[r].d}</p><span></span></div>`).join('')}` : ''}${endb}`);
 }
 function school(s) {
   const S = SCHOOLS[s], p = g?.me;
   const points = p?.schoolPoints[s] || 0, tier = schoolTier(s, points);
   const banned = g && !g.sch.includes(s);
-  const bonuses = S.at.map((a, i) => `<div class="li ${!banned && i + 1 === tier ? 'current-tier' : ''}"><b>Ур. ${i + 1} · ${a} очк.</b><p>${bonusText(S, i + 1)}</p><strong>${banned ? '' : i + 1 === tier ? 'Активно' : i === tier ? `Ещё ${a - points}` : ''}</strong></div>`);
+  const bonuses = S.at.map((a, i) => `<div class="li ${!banned && i + 1 === tier ? 'current-tier' : ''}"><b>${tr('Ур', 'Lv')}. ${i + 1} · ${a} ${tr('очк', 'pts')}.</b><p>${bonusText(S, i + 1)}</p><strong>${banned ? '' : i + 1 === tier ? tr('Активно', 'Active') : i === tier ? `${tr('Ещё', 'Need')} ${a - points}` : ''}</strong></div>`);
   const list = schoolSpells(s, p?.techs).map(t => {
     const lv = p?.techs[t.id], offered = p?.shop.includes(t.id);
     return `<div class="li">${ic(t.id, lv || 0, '', S.color)}<p><b style="color:${RARITY[t.r].color}">${t.name}.</b> ${techText(t, lv || 1)}
-      <span class="learned ${lv ? 'known' : ''}">${[lv ? `Изучено · ур. ${lv}/${t.max}` : `Не изучен · ур. 0/${t.max}`, RARITY[t.r].name, t.schools.length > 1 && schoolLabels(t), !inMatch(t) ? 'Закрыт в этом матче' : tier < RARITY[t.r].unlock && `С ур. школы ${RARITY[t.r].unlock}`, offered && 'В лавке'].filter(Boolean).join(' · ')}</span></p>
+      <span class="learned ${lv ? 'known' : ''}">${[lv ? `${tr('Изучено · ур', 'Learned · lv')}. ${lv}/${t.max}` : `${tr('Не изучен · ур', 'Not learned · lv')}. 0/${t.max}`, RARITY[t.r].name, t.schools.length > 1 && schoolLabels(t), !inMatch(t) ? tr('Закрыт в этом матче', 'Banned this match') : tier < RARITY[t.r].unlock && `${tr('С ур. школы', 'From school lv')} ${RARITY[t.r].unlock}`, offered && tr('В лавке', 'In shop')].filter(Boolean).join(' · ')}</span></p>
       <b class="g">${p ? g.cost(p, t.id) : RARITY[t.r].cost}</b></div>`;
   });
   const hero = FIGHTER[p?.fighter || sel];
-  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ур. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · рекомендуемая школа. ${hero.affinity}</p>` : ''}<p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} Действует только старший бонус.${g && !g.sch.includes(s) ? ' Школа закрыта до конца матча.' : ''}</p>${bonuses.join('')}<h3>Приёмы школы · ${list.length}</h3>${list.join('')}`);
+  open(`<h2>${emblem(s)}${S.name} · ${schoolProgress(S, points)} · ${tr('ур', 'lv')}. ${tier}</h2>${hero.love[0] === s ? `<p class="fav">★ ${hero.name} · ${tr('рекомендуемая школа', 'recommended school')}. ${hero.affinity}</p>` : ''}<p class="lead">${schoolNotes[s]}</p><p>${SCHOOL_RULE} ${tr('Действует только старший бонус', 'Only the highest bonus applies')}.${g && !g.sch.includes(s) ? ` ${tr('Школа закрыта до конца матча', 'Banned for the rest of the match')}.` : ''}</p>${bonuses.join('')}<h3>${tr('Приёмы школы', 'School spells')} · ${list.length}</h3>${list.join('')}`);
 }
-let bs = 0, bn = 1; function bet() { if (g.bet) { const q = g.players[g.feature[g.bet.side]]; open(`<h2>Ставка сделана</h2><p>${g.bet.sum} на бойца ${q.name}, коэффициент ${num(g.bet.k)}. Итог узнаете после своего боя.</p>${endb}`); return; } const o = g.odds(), mx = g.maxBet(); bn = Math.max(1, Math.min(bn, mx)); open(`<h2>Ставки</h2><p class="lead">Пока вы дерётесь, на соседней арене идёт этот бой. Можно поставить до ${g.maxBet()}.</p><div class="rel" style="grid-template-columns:1fr 1fr">${g.feature.map((id, i) => { const q = g.players[id]; return `<button data-a="side:${i}" class="${bs === i ? 'on' : ''}">${pt(q.fighter)}<b>${q.name}</b><p>${FIGHTER[q.fighter].name}, выплата ×${num(o[i])}</p></button>`; }).join('')}</div>${mx < 1 ? '<p style="margin-top:12px">Не хватает золота.</p>' : `<label class="row" style="margin-top:12px"><span>Сумма: <b class="g" id="bv">${bn}</b></span><input id="bn" type="range" min="1" max="${mx}" value="${bn}"></label>`}<div class="end"><button class="b go" data-a="putbet" ${mx < 1 ? 'disabled' : ''}>Поставить</button></div>`); }
-const RULES = Object.fromEntries([['Герой', 'У каждого две способности, коронный приём, сильная сторона и слабость. Коронный приём срабатывает, когда копится энергия.'], ['Таланты', 'На рангах 2, 4 и 6 выбирайте: закрыть слабость или усилить сильное.'], ['Пробуждение', `С ранга ${AWAKE_RANK} за ${AWAKE_COST} золота усиливает коронный приём героя. Покупается в дереве талантов.`], ['Порывы', 'Герой применяет их в бою сам. Щит под коронный приём врага отражает его, Ярость ускоряет удары, Воля приближает свой коронный приём.'], ['События', 'С третьего раунда бой может пройти под кровавой луной, в грозу или тумане. Событие видно до боя.'], ['Лига', 'Место в матче двигает вас по лигам. Опыт героя открывает ему награды.'],
-  ['Приёмы', `Повторная покупка повышает уровень приёма. Максимум: ${Object.values(RARITY).map(r => `${r.name.toLowerCase()} — ${r.max}`).join(', ')}. Золотая карта даёт сразу два уровня в пределах максимума. У двойного приёма один общий уровень.`],
-  ['Школы', `${BAN_RULE} ${SCHOOL_RULE} Уровни школы открываются на 1, 4, 10, 20 и 40 очках. Звездой отмечена любимая школа героя. Дробь показывает очки и ближайший порог.`],
-  ['Земля', 'Перед первым раундом все голосуют за бонус на весь матч. Ваш голос считается за два.'], ['Руны', 'Иногда появляются в лавке после обновления. Дают небольшую помощь, одна покупка за раунд.'], ['Ранг', 'Открывает таланты и пробуждение. Число изученных приёмов не ограничено. Растёт сам и за золото.'], ['Золото', 'За каждые 10 накопленных — плюс 1 в раунд, до 5. Серии побед и поражений тоже приносят золото.'],
-  ['Поражение', `Чем меньше здоровья осталось у соперника, тем меньше вы теряете. Предел потери здоровья по рангам 1–${MAX_RANK}: ${Array.from({ length: MAX_RANK }, (_, i) => lossCap(i + 1)).join(', ')}. Он действует и при усилении урона. За поражение вы получаете до 4 золота. При нуле здоровья вы выбываете. Победа над тем, кто вас бил, — реванш и 2 золота.`],
-  ['Испытания', 'В раундах 1, 2, 7 и 13 вы сражаетесь с чудовищами без потери здоровья матча. После раундов 2, 7 и 13 за победу можно выбрать одну из трёх реликвий, за поражение доступна только одна.'], ['Жара', `После ${HEAT_AT}-й секунды боя арена жжёт обоих всё сильнее, лечение слабеет.`]]), RG = [['Бой', ['Герой', 'Порывы', 'События', 'Жара']], ['Сборка', ['Приёмы', 'Школы', 'Таланты', 'Пробуждение', 'Ранг', 'Руны']], ['Матч', ['Золото', 'Поражение', 'Испытания', 'Земля', 'Лига']]];
-function help(first) { if (first) { open(`<h2>Три вещи перед боем</h2><p class="lead">Восемь героев, один победитель. Герои дерутся сами.</p><div class="li">${ic(g.me.shop.find(Boolean))}<p><b style="color:#fff">Собирайте приёмы.</b> Одинаковые поднимают уровень, приёмы одной школы дают бонус.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">Изучите соперника.</b> Нажмите на его портрет перед боем, чтобы сравнить характеристики и приёмы.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">Выбирайте таланты.</b> На рангах 2, 4 и 6 можно закрыть слабость героя или усилить сильное.</p><span></span></div><div class="end"><button class="b" data-a="help">Все правила</button><button class="b go" data-a="close">Понятно</button></div>`); return; } open(`<h2>Правила</h2><p class="lead">Восемь героев, один победитель. Герои дерутся сами. В бою можно переключаться между дуэлями в меню «Смотреть». Ваш бой продолжится.</p>${RG.map(([n, L], i) => `<details ${i ? '' : 'open'}><summary>${n}</summary>${L.map(a => `<div class="li"><b>${a}</b><p>${RULES[a]}</p></div>`).join('')}</details>`).join('')}<h3>Школы</h3><div class="seg">${Object.entries(SCHOOLS).map(([k, s]) => `<button class="b" data-a="school:${k}" style="color:color-mix(in srgb,${s.color} 65%,#fff)">${s.name}</button>`).join('')}</div>`); }
-function opts() { open(`<h2>Настройки</h2><h3>Графика</h3><div class="sg">${[['low', 'Простая'], ['mid', 'Средняя'], ['high', 'Высокая']].map(([k, n]) => `<button class="b ${stage.quality === k ? 'on' : ''}" data-a="q:${k}">${n}</button>`).join('')}</div><h3>Кровь</h3><div class="sg"><button class="b ${opt.blood ? 'on' : ''}" data-a="blood:1">Показывать</button><button class="b ${opt.blood ? '' : 'on'}" data-a="blood:0">Скрыть</button></div><h3>Звук</h3><label class="row"><span>Эффекты</span><input id="vs" type="range" min="0" max="1" step=".05" value="${opt.sfx}"></label><label class="row"><span>Музыка</span><input id="vm" type="range" min="0" max="1" step=".05" value="${opt.music}"></label><div class="end">${g && screen === 'prep' ? '<button class="b" data-a="quit">Сдаться и выйти</button>' : ''}<button class="b" data-a="help">Правила</button></div>`); }
+let bs = 0, bn = 1; function bet() { if (g.bet) { const q = g.players[g.feature[g.bet.side]]; open(`<h2>${tr('Ставка сделана', 'Bet placed')}</h2><p>${g.bet.sum} ${tr('на бойца', 'on')} ${q.name}, ${tr('коэффициент', 'odds')} ${num(g.bet.k)}. ${tr('Итог узнаете после своего боя', 'Results appear after your fight')}.</p>${endb}`); return; } const o = g.odds(), mx = g.maxBet(); bn = Math.max(1, Math.min(bn, mx)); open(`<h2>${tr('Ставки', 'Bets')}</h2><p class="lead">${tr('Пока вы дерётесь, на соседней арене идёт этот бой. Можно поставить до', 'This fight happens alongside yours. Bet up to')} ${g.maxBet()}.</p><div class="rel" style="grid-template-columns:1fr 1fr">${g.feature.map((id, i) => { const q = g.players[id]; return `<button data-a="side:${i}" class="${bs === i ? 'on' : ''}">${pt(q.fighter)}<b>${q.name}</b><p>${FIGHTER[q.fighter].name}, ${tr('выплата', 'payout')} ×${num(o[i])}</p></button>`; }).join('')}</div>${mx < 1 ? `<p style="margin-top:12px">${tr('Не хватает золота', 'Not enough gold')}.</p>` : `<label class="row" style="margin-top:12px"><span>${tr('Сумма', 'Amount')}: <b class="g" id="bv">${bn}</b></span><input id="bn" type="range" min="1" max="${mx}" value="${bn}"></label>`}<div class="end"><button class="b go" data-a="putbet" ${mx < 1 ? 'disabled' : ''}>${tr('Поставить', 'Place bet')}</button></div>`); }
+const RULES = Object.fromEntries([[tr('Герой', 'Hero'), `${tr('У каждого две способности, коронный приём, сильная сторона и слабость. Коронный приём срабатывает, когда копится энергия', 'Each hero has two abilities, an ultimate, a strength and a weakness. The ultimate triggers at full energy')}.`], [tr('Таланты', 'Talents'), `${tr('На рангах 2, 4 и 6 выбирайте: закрыть слабость или усилить сильное', 'At ranks 2, 4 and 6, cover a weakness or build on a strength')}.`], [tr('Пробуждение', 'Awakening'), `${tr('С ранга', 'From rank')} ${AWAKE_RANK} ${tr('за', 'for')} ${AWAKE_COST} ${tr('золота усиливает коронный приём героя. Покупается в дереве талантов', 'gold to upgrade your ultimate in the talent tree')}.`], [tr('Порывы', 'Instincts'), `${tr('Герой применяет их в бою сам. Щит под коронный приём врага отражает его, Ярость ускоряет удары, Воля приближает свой коронный приём', 'Heroes use these automatically. Guard parries an incoming ultimate, Rage speeds up attacks and Will brings your ultimate closer')}.`], [tr('События', 'Events'), `${tr('С третьего раунда бой может пройти под кровавой луной, в грозу или тумане. Событие видно до боя', 'Starting in round three, fights may take place under a blood moon, in a storm or in fog. Check the event before battle')}.`], [tr('Лига', 'League'), `${tr('Место в матче двигает вас по лигам. Опыт героя открывает ему награды', 'Your final placement affects league progress. Hero XP unlocks rewards')}.`],
+  [tr('Приёмы', 'Spells'), `${tr('Повторная покупка повышает уровень приёма. Максимум', 'Buying a duplicate levels up the spell. Maximum')}: ${Object.values(RARITY).map(r => `${r.name.toLowerCase()} — ${r.max}`).join(', ')}. ${tr('Золотая карта даёт сразу два уровня в пределах максимума. У двойного приёма один общий уровень', 'Golden cards grant two levels up to the cap. Dual-school spells share one level')}.`],
+  [tr('Школы', 'Schools'), `${BAN_RULE} ${SCHOOL_RULE} ${tr('Уровни школы открываются на 1, 4, 10, 20 и 40 очках. Звездой отмечена любимая школа героя. Дробь показывает очки и ближайший порог', 'School bonuses unlock at 1, 4, 10, 20 and 40 points. A star marks your hero’s favorite school. The counter shows points and the next threshold')}.`],
+  [tr('Земля', 'Land'), `${tr('Перед первым раундом все голосуют за бонус на весь матч. Ваш голос считается за два', 'Before round one, everyone votes on a match bonus. Your vote counts twice')}.`], [tr('Руны', 'Runes'), `${tr('Иногда появляются в лавке после обновления. Дают небольшую помощь, одна покупка за раунд', 'Sometimes appear after a shop refresh. Buy one per round for a small boost')}.`], [tr('Ранг', 'Rank'), `${tr('Открывает таланты и пробуждение. Число изученных приёмов не ограничено. Растёт сам и за золото', 'Unlocks talents and Awakening. There is no spell limit. Rank increases over time or by spending gold')}.`], [tr('Золото', 'Gold'), `${tr('За каждые 10 накопленных — плюс 1 в раунд, до 5. Серии побед и поражений тоже приносят золото', 'Earn 1 gold per round for every 10 saved, up to 5. Win and loss streaks also grant gold')}.`],
+  [tr('Поражение', 'Defeat'), `${tr('Чем меньше здоровья осталось у соперника, тем меньше вы теряете. Предел потери здоровья по рангам', 'The less HP your opponent has left, the less you lose. HP loss caps by rank')} 1–${MAX_RANK}: ${Array.from({ length: MAX_RANK }, (_, i) => lossCap(i + 1)).join(', ')}. ${tr('Он действует и при усилении урона. За поражение вы получаете до 4 золота. При нуле здоровья вы выбываете. Победа над тем, кто вас бил, — реванш и 2 золота', 'The cap applies even with damage bonuses. A loss grants up to 4 gold. At zero HP you are eliminated. Defeating a previous victor earns revenge and 2 gold')}.`],
+  [tr('Испытания', 'Trials'), `${tr('В раундах 1, 2, 7 и 13 вы сражаетесь с чудовищами без потери здоровья матча. После раундов 2, 7 и 13 за победу можно выбрать одну из трёх реликвий, за поражение доступна только одна', 'Fight monsters in rounds 1, 2, 7 and 13 without risking match HP. After rounds 2, 7 and 13, choose from three relics on a win or take one fixed relic on a loss')}.`], [tr('Жара', 'Heat'), `${tr('После', 'After')} ${HEAT_AT}${tr('-й секунды боя арена жжёт обоих всё сильнее, лечение слабеет', ' seconds, the arena deals increasing damage to both fighters and healing weakens')}.`]]), RG = [[tr('Бой', 'Battle'), [tr('Герой', 'Hero'), tr('Порывы', 'Instincts'), tr('События', 'Events'), tr('Жара', 'Heat')]], [tr('Сборка', 'Build'), [tr('Приёмы', 'Spells'), tr('Школы', 'Schools'), tr('Таланты', 'Talents'), tr('Пробуждение', 'Awakening'), tr('Ранг', 'Rank'), tr('Руны', 'Runes')]], [tr('Матч', 'Match'), [tr('Золото', 'Gold'), tr('Поражение', 'Defeat'), tr('Испытания', 'Trials'), tr('Земля', 'Land'), tr('Лига', 'League')]]];
+function help(first) { if (first) { open(`<h2>${tr('Три вещи перед боем', 'Before your first fight')}</h2><p class="lead">${tr('Восемь героев, один победитель. Герои дерутся сами', 'Eight heroes, one winner. Heroes fight automatically')}.</p><div class="li">${ic(g.me.shop.find(Boolean))}<p><b style="color:#fff">${tr('Собирайте приёмы', 'Collect spells')}.</b> ${tr('Одинаковые поднимают уровень, приёмы одной школы дают бонус', 'Duplicates level up spells. Spells from the same school unlock bonuses')}.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">${tr('Изучите соперника', 'Scout opponents')}.</b> ${tr('Нажмите на его портрет перед боем, чтобы сравнить характеристики и приёмы', 'Select a portrait before battle to compare stats and spells')}.</p><span></span></div><div class="li"><span class="ti">${svg.tree}</span><p><b style="color:#fff">${tr('Выбирайте таланты', 'Choose talents')}.</b> ${tr('На рангах 2, 4 и 6 можно закрыть слабость героя или усилить сильное', 'At ranks 2, 4 and 6, cover a weakness or build on a strength')}.</p><span></span></div><div class="end"><button class="b" data-a="help">${tr('Все правила', 'All rules')}</button><button class="b go" data-a="close">${tr('Понятно', 'Got it')}</button></div>`); return; } open(`<h2>${tr('Правила', 'Rules')}</h2><p class="lead">${tr('Восемь героев, один победитель. Герои дерутся сами. В бою можно переключаться между дуэлями в меню «Смотреть». Ваш бой продолжится', 'Eight heroes, one winner. Heroes fight automatically. Switch duels in the Watch menu without interrupting your own fight')}.</p>${RG.map(([n, L], i) => `<details ${i ? '' : 'open'}><summary>${n}</summary>${L.map(a => `<div class="li"><b>${a}</b><p>${RULES[a]}</p></div>`).join('')}</details>`).join('')}<h3>${tr('Школы', 'Schools')}</h3><div class="seg">${Object.entries(SCHOOLS).map(([k, s]) => `<button class="b" data-a="school:${k}" style="color:color-mix(in srgb,${s.color} 65%,#fff)">${s.name}</button>`).join('')}</div>`); }
+function opts() { open(`<h2>${tr('Настройки', 'Settings')}</h2>${languageOptions}<h3>${tr('Графика', 'Graphics')}</h3><div class="sg">${[['low', tr('Простая', 'Low')], ['mid', tr('Средняя', 'Medium')], ['high', tr('Высокая', 'High')]].map(([k, n]) => `<button class="b ${stage.quality === k ? 'on' : ''}" data-a="q:${k}">${n}</button>`).join('')}</div><h3>${tr('Кровь', 'Blood')}</h3><div class="sg"><button class="b ${opt.blood ? 'on' : ''}" data-a="blood:1">${tr('Показывать', 'Show')}</button><button class="b ${opt.blood ? '' : 'on'}" data-a="blood:0">${tr('Скрыть', 'Hide')}</button></div><h3>${tr('Звук', 'Sound')}</h3><label class="row"><span>${tr('Эффекты', 'Effects')}</span><input id="vs" type="range" min="0" max="1" step=".05" value="${opt.sfx}"></label><label class="row"><span>${tr('Музыка', 'Music')}</span><input id="vm" type="range" min="0" max="1" step=".05" value="${opt.music}"></label><div class="end">${g && screen === 'prep' ? `<button class="b" data-a="quit">${tr('Сдаться и выйти', 'Forfeit and exit')}</button>` : ''}<button class="b" data-a="help">${tr('Правила', 'Rules')}</button></div>`); }
 modal.addEventListener('input', e => { const v = +e.target.value; if (e.target.id === 'bn') { bn = v; $('#bv').textContent = v; } if (e.target.id === 'vs') { opt.sfx = audio.vol.sfx = v; } if (e.target.id === 'vm') { opt.music = audio.vol.music = v; } audio.apply(); store.set('opt', opt); });
 // ---------- действия
 function purchased(id, bonusCard = false, cube = false) {
   const t = TECH[id], level = g.me.techs[id];
   const gain = RARITY[t.r].points * (bonusCard ? 2 : 1);
   fresh = id;
-  const messages = cube ? [`${RARITY[t.r].name} · ${t.name} · ур. ${level}/${t.max}`] : [];
+  const messages = cube ? [`${RARITY[t.r].name} · ${t.name} · ${tr('ур', 'lv')}. ${level}/${t.max}`] : [];
   for (const s of t.schools) {
     const S = SCHOOLS[s], points = g.me.schoolPoints[s], tier = schoolTier(s, points);
-    if (tier > schoolTier(s, points - gain)) messages.push(`${S.name} · ур. ${tier} · ${bonusText(S, tier)}`);
+    if (tier > schoolTier(s, points - gain)) messages.push(`${S.name} · ${tr('ур', 'lv')}. ${tier} · ${bonusText(S, tier)}`);
   }
   if (messages.length) toast(messages.join(' — '));
   audio.play(bonusCard ? 'lux' : level > 1 ? 'up' : 'buy');
   redraw();
 }
 const redraw = () => { drawPrep(); save(); }; const A = {
+  language: changeLanguage,
   watch: i => watch(+i),
   book: () => handbook({ open, ic, pt, g }),
   bans, overview,
@@ -823,10 +874,10 @@ const redraw = () => { drawPrep(); save(); }; const A = {
     g = Match.create(hero, m === 'daily' ? d * 13 : draftSeed, { mode: m, lg: leagueOf(prof.lp), xp: prof.h[hero] || 0, day: d });
     audio.play('horn'); stage.arena.age(); prep(!store.get('seen')); store.set('seen', 1);
   },
-  resume: () => { const d = store.get('run'); try { if (d.v !== 2) throw 0; g = restore(d); prep(); } catch { store.del('run'); g = null; toast('Сохранение повреждено'); pick(); } },
+  resume: () => { const d = store.get('run'); try { if (d.v !== 2) throw 0; g = restore(d); prep(); } catch { store.del('run'); g = null; toast(tr('Сохранение повреждено', 'Corrupt save')); pick(); } },
   buy: i => {
     const p = g.me, no = g.canBuy(p, +i);
-    if (no) { toast(no === 'школа закрыта' ? 'Недостаточный уровень школы' : no === 'предел' ? 'Уже высший уровень' : no === 'пусто' ? 'Уже куплено' : 'Не хватает золота'); audio.play('tap'); return; }
+    if (no) { toast(no === tr('школа закрыта', 'school banned') ? tr('Недостаточный уровень школы', 'School level too low') : no === tr('предел', 'cap') ? tr('Уже высший уровень', 'Already at max level') : no === tr('пусто', 'empty') ? tr('Уже куплено', 'Already purchased') : tr('Не хватает золота', 'Not enough gold')); audio.play('tap'); return; }
     const id = p.shop[i], lx = p.lux === +i;
     g.buy(p, +i);
     if (lx) { prof.lux++; keep(); }
@@ -836,7 +887,7 @@ const redraw = () => { drawPrep(); save(); }; const A = {
     const id = g.buyCube(g.me);
     if (id) purchased(id, false, true);
   },
-  roll: () => { if (g.reroll(g.me)) { audio.play('roll'); redraw(); } }, xp: () => { const r = g.me.rank; if (g.buyXp(g.me)) { audio.play(g.me.rank > r ? 'up' : 'coin'); redraw(); if (g.fork(g.me) >= 0) tree(); } }, lock: () => { g.me.locked = !g.me.locked; audio.play('tap'); redraw(); }, hero: herow, tech, tree, wake: () => { if (g.wake(g.me)) { prof.wake++; keep(); audio.play('revive'); redraw(); tree(); } else toast(`Нужно ${AWAKE_COST} золота`); }, abil: abilw, tal: v => { g.pickTalent(g.me, +v[0], +v[1]); audio.play('up'); redraw(); if (g.fork(g.me) >= 0) tree(); else close(); }, scout: i => scout(+i), school, trial: () => { const f = FOES[g.trial]; open(`<h2>${f.name}</h2><p>${f.title}. Здоровье ${f.hp}, атака ${f.atk}, броня ${f.armor}.</p><p class="lead">Все участники бьются с одним и тем же врагом.</p>${endb}`); }, rel: r => { const k = g.me.rt[r] || 0; open(`<div class="li">${ic(r)}<div><h2 >${RELIC[r].name} ${TIERN[k]}</h2><p>${relicText(RELIC[r], k)}</p></div></div>${endb}`); }, runew, vote: id => { const o = g.landOffer; if (!g.vote(id)) return; audio.play('gong'); redraw(); voted(o); }, on: () => { close(); ask(); }, land: () => { const L = LAND[g.land]; open(`<div class="li hd">${ic(L.i)}<div><h2>${L.name}</h2><p>Земля этого матча</p></div></div><p class="lead">${nb(L.d)}</p>${endb}`); }, rune: () => { const k = g.me.rank, r = g.buyRune(g.me); if (!r) { toast('Мало золота'); return; } audio.play('up'); close(); redraw(); toast(r.name); if (g.me.rank > k && g.fork(g.me) >= 0) tree(); }, inc: () => {
+  roll: () => { if (g.reroll(g.me)) { audio.play('roll'); redraw(); } }, xp: () => { const r = g.me.rank; if (g.buyXp(g.me)) { audio.play(g.me.rank > r ? 'up' : 'coin'); redraw(); if (g.fork(g.me) >= 0) tree(); } }, lock: () => { g.me.locked = !g.me.locked; audio.play('tap'); redraw(); }, hero: herow, tech, tree, wake: () => { if (g.wake(g.me)) { prof.wake++; keep(); audio.play('revive'); redraw(); tree(); } else toast(`${tr('Нужно', 'Need')} ${AWAKE_COST} ${tr('золота', 'gold')}`); }, abil: abilw, tal: v => { g.pickTalent(g.me, +v[0], +v[1]); audio.play('up'); redraw(); if (g.fork(g.me) >= 0) tree(); else close(); }, scout: i => scout(+i), school, trial: () => { const f = FOES[g.trial]; open(`<h2>${f.name}</h2><p>${f.title}. ${tr('Здоровье', 'Health')} ${f.hp}, ${tr('атака', 'attack')} ${f.atk}, ${tr('броня', 'armor')} ${f.armor}.</p><p class="lead">${tr('Все участники бьются с одним и тем же врагом', 'Everyone fights the same enemy')}.</p>${endb}`); }, rel: r => { const k = g.me.rt[r] || 0; open(`<div class="li">${ic(r)}<div><h2 >${RELIC[r].name} ${TIERN[k]}</h2><p>${relicText(RELIC[r], k)}</p></div></div>${endb}`); }, runew, vote: id => { const o = g.landOffer; if (!g.vote(id)) return; audio.play('gong'); redraw(); voted(o); }, on: () => { close(); ask(); }, land: () => { const L = LAND[g.land]; open(`<div class="li hd">${ic(L.i)}<div><h2>${L.name}</h2><p>${tr('Земля этого матча', 'Current land')}</p></div></div><p class="lead">${nb(L.d)}</p>${endb}`); }, rune: () => { const k = g.me.rank, r = g.buyRune(g.me); if (!r) { toast(tr('Мало золота', 'Not enough gold')); return; } audio.play('up'); close(); redraw(); toast(r.name); if (g.me.rank > k && g.fork(g.me) >= 0) tree(); }, inc: () => {
     const p = g.me, i = g.income(p), cap = g.land === 'mint' ? 8 : 5;
     const reserve = i.interest * 10, rank = p.rank, next = rank < MAX_RANK;
     const need = next ? XP[rank] - p.xp : 0, cost = Math.ceil(need / 4) * XP_COST, passive = g.land === 'academy' ? 4 : 2;
@@ -846,19 +897,19 @@ const redraw = () => { drawPrep(); save(); }; const A = {
       const n = pool.filter(t => t.r === rarity).length;
       return pool.length ? `${n}/${pool.length} · ${+(100 * n / pool.length).toFixed(1)}%` : '—';
     };
-    open(`<h2>Казна · ${coin(p.gold)}</h2>
+    open(`<h2>${tr('Казна', 'Treasury')} · ${coin(p.gold)}</h2>
       <div class="economy">
-        <div class="sum"><span>Основа ${coin(i.base)}</span><span>Процент ${coin(i.interest)}</span><span>Серия ${coin(i.streak)}</span>${i.relic ? `<span>Монета ${coin(i.relic)}</span>` : ''}<span class="tot">Доход ${coin(i.base + i.interest + i.streak + i.relic)}</span></div>
-        <p>Доход пересчитается после боя с учётом наград и новой серии.</p>
-        <div class="eco-steps" aria-label="Пороги золота">${Array.from({ length: cap }, (_, j) => `<span class="${j < i.interest ? 'earned' : ''}">${(j + 1) * 10}</span>`).join('')}</div>
-        <p>Можно потратить ${coin(p.gold - reserve)} без потери процентов. ${i.interest === cap ? 'Процент максимальный.' : `До следующего +1 не хватает ${coin(reserve + 10 - p.gold)}.`}</p>
-        <h3>Ранг ${rank}${next ? ` → ${rank + 1}` : ' · высший'}</h3>
-        ${next ? `${bar('xp', p.xp / XP[rank], `Опыт ${p.xp} / ${XP[rank]}`)}
-          <p>До повышения нужно <b>${need}</b> опыта. Покупка: +4 за ${coin(XP_COST)}. За раунд: +${passive}.</p>
-          <div class="eco-plan">Повысить ранг сейчас: ${coin(cost)} · ${p.gold < cost ? `не хватает ${coin(cost - p.gold)}` : `останется ${coin(p.gold - cost)}, процент +${g.income({ ...p, gold: p.gold - cost }).interest}`}</div>` : ''}
-        <h3>Шанс на одну карту</h3>
-        <p>Мифические приёмы открываются на 3-м уровне своей школы (10 очков), легендарные — на 4-м (20 очков). У каждого доступного приёма равный шанс. Общий приём учитывается один раз, даже если выбраны обе школы.</p>
-        <table><thead><tr><th>Приём</th><th>Лавка</th><th>Кубик</th></tr></thead>
+        <div class="sum"><span>${tr('Основа', 'Base')} ${coin(i.base)}</span><span>${tr('Процент', 'Interest')} ${coin(i.interest)}</span><span>${tr('Серия', 'Streak')} ${coin(i.streak)}</span>${i.relic ? `<span>${tr('Монета', 'Coin')} ${coin(i.relic)}</span>` : ''}<span class="tot">${tr('Доход', 'Income')} ${coin(i.base + i.interest + i.streak + i.relic)}</span></div>
+        <p>${tr('Доход пересчитается после боя с учётом наград и новой серии', 'Income updates after battle with rewards and your new streak')}.</p>
+        <div class="eco-steps" aria-label="${tr('Пороги золота', 'Gold thresholds')}">${Array.from({ length: cap }, (_, j) => `<span class="${j < i.interest ? 'earned' : ''}">${(j + 1) * 10}</span>`).join('')}</div>
+        <p>${tr('Можно потратить', 'Spend up to')} ${coin(p.gold - reserve)} ${tr('без потери процентов', 'without losing interest')}. ${i.interest === cap ? `${tr('Процент максимальный', 'Max interest')}.` : `${tr('До следующего +1 не хватает', 'Needed for the next +1')} ${coin(reserve + 10 - p.gold)}.`}</p>
+        <h3>${tr('Ранг', 'Rank')} ${rank}${next ? ` → ${rank + 1}` : ` · ${tr('высший', 'max')}`}</h3>
+        ${next ? `${bar('xp', p.xp / XP[rank], `${tr('Опыт', 'XP')} ${p.xp} / ${XP[rank]}`)}
+          <p>${tr('До повышения нужно', 'Next rank requires')} <b>${need}</b> ${tr('опыта. Покупка: +4 за', 'XP. Buy +4 for')} ${coin(XP_COST)}. ${tr('За раунд', 'Per round')}: +${passive}.</p>
+          <div class="eco-plan">${tr('Повысить ранг сейчас', 'Rank up now')}: ${coin(cost)} · ${p.gold < cost ? `${tr('не хватает', 'short by')} ${coin(cost - p.gold)}` : `${tr('останется', 'remaining')} ${coin(p.gold - cost)}, ${tr('процент', 'interest')} +${g.income({ ...p, gold: p.gold - cost }).interest}`}</div>` : ''}
+        <h3>${tr('Шанс на одну карту', 'Chance per card')}</h3>
+        <p>${tr('Мифические приёмы открываются на 3-м уровне своей школы (10 очков), легендарные — на 4-м (20 очков). У каждого доступного приёма равный шанс. Общий приём учитывается один раз, даже если выбраны обе школы', 'Mythic spells unlock at school level 3 (10 points), legendary spells at level 4 (20 points). All eligible spells have equal odds. Dual-school spells count once even if both schools are active')}.</p>
+        <table><thead><tr><th>${tr('Приём', 'Spell')}</th><th>${tr('Лавка', 'Shop')}</th><th>${tr('Кубик', 'Dice')}</th></tr></thead>
         <tbody>${Object.values(RARITY).map((r, j) => `<tr><th style="color:${r.color}">${r.name}</th><td>${chance(shop, j + 1)}</td><td>${chance(cube, j + 1)}</td></tr>`).join('')}</tbody></table>
       </div>${endb}`);
   },
@@ -869,7 +920,7 @@ const redraw = () => { drawPrep(); save(); }; const A = {
     draft(); pick.draw();
     if (sel !== previous) setHero(sel, 'pick');
   },
-  speed: s => { opt.speed = stage.speed = +s; store.set('opt', opt); ui.querySelectorAll('.ctl .sg .b').forEach(b => b.classList.toggle('on', b.dataset.a === 'speed:' + s)); }, prof: profw, event: () => { const e = EVENTS[g.env]; open(`<h2 style="color:${e.c}">${e.name}</h2><p class="lead">${e.d}</p><p>Действует на обоих бойцов в этом раунде.</p>${endb}`); }, again: () => { close(); A.start(); }, skip: () => { if (fight.over) { done(); return; } while (!fight.over) { fight.step(); if (!fight.over) fight.ev.length = 0; } }, next: () => { close(); stage.arena.age(); prep(); }, final, menu: () => { close(); g = null; pick(); }, quit: () => { g.over = true; g.place = g.me.place = g.alive().length; g.fin = finish(prof, { place: g.place, wins: g.me.wins, hero: g.me.fighter, mode: g.mode, day: g.day }); keep(); final(); }, help: () => help(), opts, close: () => { close(); if (screen === 'prep' && (g?.landOffer || g?.relicOffer)) ask(); }, q: k => { opt.q = k; store.set('opt', opt); save(); location.reload(); }, blood: v => { opt.blood = stage.fx.blood = v === '1'; store.set('opt', opt); opts(); },
+  speed: s => { opt.speed = stage.speed = +s; store.set('opt', opt); ui.querySelectorAll('.ctl .sg .b').forEach(b => b.classList.toggle('on', b.dataset.a === 'speed:' + s)); }, prof: profw, event: () => { const e = EVENTS[g.env]; open(`<h2 style="color:${e.c}">${e.name}</h2><p class="lead">${e.d}</p><p>${tr('Действует на обоих бойцов в этом раунде', 'Affects both fighters this round')}.</p>${endb}`); }, again: () => { close(); A.start(); }, skip: () => { if (fight.over) { done(); return; } while (!fight.over) { fight.step(); if (!fight.over) fight.ev.length = 0; } }, next: () => { close(); stage.arena.age(); prep(); }, final, menu: () => { close(); g = null; pick(); }, quit: () => { g.over = true; g.place = g.me.place = g.alive().length; g.fin = finish(prof, { place: g.place, wins: g.me.wins, hero: g.me.fighter, mode: g.mode, day: g.day }); keep(); final(); }, help: () => help(), opts, close: () => { close(); if (screen === 'prep' && (g?.landOffer || g?.relicOffer)) ask(); }, q: k => { opt.q = k; store.set('opt', opt); save(); location.reload(); }, blood: v => { opt.blood = stage.fx.blood = v === '1'; store.set('opt', opt); opts(); },
 };
 document.addEventListener('click', e => { audio.start(); const b = e.target.closest('[data-a]'); if (!b) { if (e.target === modal && !modal.dataset.lock) A.close(); else if (screen === 'fight' && fight?.over && modal.hidden) done(); return; } if (b.disabled) return; const [a, v] = b.dataset.a.split(':'); if (['help', 'opts', 'tech', 'scout', 'school', 'close', 'bet', 'side', 'trial', 'rel', 'inc', 'land', 'on', 'tree', 'abil', 'prof', 'event', 'hero'].includes(a)) audio.play('tap'); A[a]?.(v); });
 addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) return; if (e.key === 'Escape' && !modal.hidden && !modal.dataset.lock) return A.close(); const k = e.code; if (modal.hidden && screen === 'fight') { if (fight?.over && k === 'Space' && e.target === document.body) { e.preventDefault(); done(); } return; } if (k === 'ArrowLeft' || k === 'ArrowRight') return step(k === 'ArrowRight' ? 1 : -1); if (!modal.hidden || screen !== 'prep') return; if (/^Digit[1-5]$/.test(k)) A.buy(+k[5] - 1); else if (k === 'KeyD') A.roll(); else if (k === 'KeyF') A.xp(); else if (k === 'Space' && e.target === document.body) { e.preventDefault(); doFight(); } });
@@ -906,7 +957,7 @@ async function boot() {
   const hz = stage.hz();
   loadModel(BASE, sel).then(st, () => {});
   await stage.init(st);
-  await hz; st(); stage.fx.blood = opt.blood; stage.on = { sound: (s, a) => audio.play(s, a), done, word: (i, t) => floatText(i, t, '#d5dde2', false, -26), number: e => { if (e.type === 'dot' && e.n < 25) return; const m = fight && fight.f[e.on].max * .012; if (e.n < m) return; floatText(e.on, Math.round(e.n), e.crit ? '#ffb347' : e.type === 'magic' ? '#9cc8ff' : e.type === 'pure' ? '#ffe9a0' : e.on === 0 ? '#ff7a66' : '#fff', e.crit || e.src === 'ult'); }, ult: i => { const f = fight.f[i].base; if (f.ult) floatText(i, f.ult, '#ffe0a8', true); }, order: e => { floatText(e.who, ORDERS[e.k].name, ORDERS[e.k].c, true, -20); }, parry: e => { if (e.who === 0) { prof.parry++; keep(); } ban(e.who ? 'Ваш приём отражён' : 'Отражено!', '', e.who ? '#ff9a80' : '#bfe0ff', 1100); } };
+  await hz; st(); stage.fx.blood = opt.blood; stage.on = { sound: (s, a) => audio.play(s, a), done, word: (i, t) => floatText(i, t, '#d5dde2', false, -26), number: e => { if (e.type === 'dot' && e.n < 25) return; const m = fight && fight.f[e.on].max * .012; if (e.n < m) return; floatText(e.on, Math.round(e.n), e.crit ? '#ffb347' : e.type === 'magic' ? '#9cc8ff' : e.type === 'pure' ? '#ffe9a0' : e.on === 0 ? '#ff7a66' : '#fff', e.crit || e.src === 'ult'); }, ult: i => { const f = fight.f[i].base; if (f.ult) floatText(i, f.ult, '#ffe0a8', true); }, order: e => { floatText(e.who, ORDERS[e.k].name, ORDERS[e.k].c, true, -20); }, parry: e => { if (e.who === 0) { prof.parry++; keep(); } ban(e.who ? tr('Ваш приём отражён', 'Your ultimate was parried') : `${tr('Отражено', 'Parried')}!`, '', e.who ? '#ff9a80' : '#bfe0ff', 1100); } };
   addEventListener('resize', () => { $('.meter-menu:popover-open')?.hidePopover(); stage.resize(); if (screen) pads(); });
   let last;
   const loop = t => {
@@ -919,7 +970,11 @@ async function boot() {
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => ({ run: g && !g.over ? { ...g } : null }));
   const go = async d => {
-    if (d?.run?.v === 2 && FIGHTER[d.run.players[0].fighter]) { g = restore(d.run); prep(); }
+    if (returning?.resume) {
+      returning = null;
+      A.resume();
+    }
+    else if (d?.run?.v === 2 && FIGHTER[d.run.players[0].fighter]) { g = restore(d.run); prep(); }
     else pick();
     $('#loadb').style.width = '100%';
     $('#load').classList.add('off');
@@ -938,6 +993,6 @@ async function boot() {
 function loadError(e) {
   console.error(e);
   $('#lite').hidden = false;
-  $('#loadt').textContent = /WebGL|context/i.test(e.message) ? 'Браузер не дал запустить WebGL 2. Обновите браузер или включите аппаратное ускорение.' : 'Не удалось загрузить игру. Проверьте соединение и обновите страницу.';
+  $('#loadt').textContent = /WebGL|context/i.test(e.message) ? `${tr('Браузер не дал запустить', 'Your browser could not start')} WebGL 2. ${tr('Обновите браузер или включите аппаратное ускорение', 'Update your browser or enable hardware acceleration')}.` : `${tr('Не удалось загрузить игру. Проверьте соединение и обновите страницу', 'Could not load the game. Check your connection and refresh the page')}.`;
 }
 boot().catch(loadError);

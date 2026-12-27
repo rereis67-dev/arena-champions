@@ -37,6 +37,7 @@
   .book-btn span { display:none }
   .book-btn { padding:5px 9px }
   .schools .book-btn::after { content:'Книга' }
+  :lang(en) .schools .book-btn::after { content:'Book' }
 }
 @media(max-width:420px) {
   .pick h1 { white-space:normal; font-size:15px }

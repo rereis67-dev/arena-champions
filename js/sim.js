@@ -115,6 +115,16 @@ export function makeFighter(build, side) {
   return m;
 }
 
+export function attackPeriod(m, f = { techs: [], poisonS: 0 }) {
+  let h = m.asPct + m.fury - m.frost;
+  for (const k of m.techs) if (k.t.haste) h += k.t.haste(m, f, k.v, k.mem);
+  for (const k of f.techs) if (k.t.foeHaste) h += k.t.foeHaste(f, m, k.v, k.mem);
+  if (m.slowT > 0) h -= m.slowV;
+  if (m.furyT > 0) h += 45;
+  const haste = Math.max(.35, Math.min(3, 1 + h / 100));
+  return Math.max(.15, 1 / (m.asBase * haste) + m.attackInterval);
+}
+
 export class Fight {
   constructor(a, b, seed = 1) {
     this.rand = rng(seed); this.time = 0; this.tick = 0; this.ev = []; this.over = false; this.winner = -1; this.env = a.env || ''; this.heat = this.env === 'heat' ? 12 : HEAT_AT;
@@ -416,12 +426,6 @@ export class Fight {
     this.call('hit', m, f, c); if (c.stun) this.stun(m, f, c.stun);
     this.call('struck', f, m, c); if (c.block) this.call('block', f, m, c);
   }
-  haste(m, f) {
-    let h = m.asPct + m.fury - m.frost; for (const k of m.techs) if (k.t.haste) h += k.t.haste(m, f, k.v, k.mem);
-    for (const k of f.techs) if (k.t.foeHaste) h += k.t.foeHaste(f, m, k.v, k.mem);
-    if (m.slowT > 0) h -= m.slowV; if (m.furyT > 0) h += 45;
-    return Math.max(.35, Math.min(3, 1 + h / 100));
-  }
   step() {
     if (this.over) return;
     this.time += DT; this.tick++;
@@ -497,7 +501,7 @@ export class Fight {
       this.emit('swing', { who: m.side, ult: true, hits, dur: m.swing.dur }); return;
     }
     if (this.time < m.noAttackUntil) return;
-    const period = Math.max(.15, 1 / (m.asBase * this.haste(m, f)) + m.attackInterval), wind = Math.min(.42, period * .45), dur = Math.min(period, wind + .45);
+    const period = attackPeriod(m, f), wind = Math.min(.42, period * .45), dur = Math.min(period, wind + .45);
     m.swing = { t: 0, i: 0, hits: [wind], dur: dur * .98, rest: Math.max(0, period - dur) }; m.combo++;
     this.emit('swing', { who: m.side, combo: m.combo, hits: [wind], dur });
   }

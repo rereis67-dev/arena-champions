@@ -113,4 +113,5 @@
   .dock .shop .act .b { width:100%; min-height:38px; border-radius:5px 10px 10px 5px }
   .dock .shop .act .b svg { width:23px; height:23px }
   .dock .shop .act [data-a=lock]::after { content:'Замок'; font-size:13px }
+  :lang(en) .dock .shop .act [data-a=lock]::after { content:'Lock' }
 }

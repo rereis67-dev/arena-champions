@@ -1,22 +1,37 @@
+import { tr } from './i18n.js';
+
 const at = [1, 4, 10, 20, 40];
 // Сохраняем пять ступеней арены: между третьим бонусом и максимумом есть промежуточный.
 function school(name, color, values, describe) {
-  return { name, color, at, values, text: '{0}', bonus: values.map(v => describe(v).replaceAll('.', ',')) };
+  return { name, color, at, values, text: '{0}', bonus: values.map(v => describe(v).replaceAll('.', tr(',', '.'))) };
 }
 export const SCHOOLS = {
-  attack: school('Натиск', '#fff1d2', [16, 32, 48, 64, 80], v => `+${v}% скорости атак и +${v * .75}% атаки`),
-  evasion: school('Манёвр', '#37ebcc', [2, 4, 6, 8, 10], v => `+${v}% уклонения, ещё −${4 * v}% урона при уклонении`),
-  crit: school('Меткость', '#ffe23b', [2, 4, 6, 8, 10], v => `+${v}% шанса крита и +${6 * v}% к урону крита`),
-  health: school('Живучесть', '#ff5969', [[5, 0], [10, .1], [15, .1], [18, .15], [20, .2]], ([hp, dt]) => `+${hp}% здоровья${dt ? `, интервал приёмов школы короче на ${dt} с` : ''}`),
-  healing: school('Обновление', '#52f48b', [5, 10, 15, 20, 25], v => `+${v} здоровья при каждом лечении`),
-  ultimate: school('Чародейство', '#bc93ff', [2, 4, 6, 8, 10], v => `+${v * 5}% силы коронного приёма и +${v} энергии в секунду`),
-  poison: school('Отрава', '#c5f432', [[2, .1], [4, .2], [6, .3], [8, .35], [10, .4]], ([n, dt]) => `+${n} яда при наложении, интервал урона короче на ${dt} с`),
-  frost: school('Стужа', '#65e4ff', [8, 16, 24, 32, 40], v => `+${v}% инея, с Пылом в матче +${v * 1.5}%`),
-  shield: school('Заслон', '#6da6ff', [2, 4, 6, 7, 8], v => `+${v} защиты при получении заслона`),
-  injury: school('Разлом', '#ff65aa', [2, 4, 6, 7, 8], v => `+${v} уязвимости при наложении`),
-  ward: school('Стражи', '#ffbc60', [1, 2, 3, 4, 5], v => `+${8 * v}% здоровья стражей, интервал короче на ${v / 10} с`),
-  fury: school('Пыл', '#ff823e', [8, 16, 24, 32, 40], v => `+${v}% пыла, со Стужей в матче +${v * 1.5}%`),
-  chaos: school('Разлад', '#f27aff', [1, 2, 3, 4, 5], v => `+${15 * v} разлада в начале боя, +${20 * v} урона разладом`),
+  attack: school(tr('Натиск', 'Assault'), '#fff1d2', [16, 32, 48, 64, 80], v =>
+    tr(`+${v}% скорости атак и +${v * .75}% атаки`, `+${v}% attack speed and +${v * .75}% attack`)),
+  evasion: school(tr('Манёвр', 'Evasion'), '#37ebcc', [2, 4, 6, 8, 10], v =>
+    tr(`+${v}% уклонения, ещё −${4 * v}% урона при уклонении`, `+${v}% evasion and a further ${4 * v}% damage reduction on dodge`)),
+  crit: school(tr('Меткость', 'Precision'), '#ffe23b', [2, 4, 6, 8, 10], v =>
+    tr(`+${v}% шанса крита и +${6 * v}% к урону крита`, `+${v}% crit chance and +${6 * v}% crit damage`)),
+  health: school(tr('Живучесть', 'Vitality'), '#ff5969', [[5, 0], [10, .1], [15, .1], [18, .15], [20, .2]], ([hp, dt]) =>
+    tr(`+${hp}% здоровья${dt ? `, интервал приёмов школы короче на ${dt} с` : ''}`, `+${hp}% health${dt ? `, Vitality spell intervals shortened by ${dt} s` : ''}`)),
+  healing: school(tr('Обновление', 'Healing'), '#52f48b', [5, 10, 15, 20, 25], v =>
+    tr(`+${v} здоровья при каждом лечении`, `+${v} health per heal`)),
+  ultimate: school(tr('Чародейство', 'Sorcery'), '#bc93ff', [2, 4, 6, 8, 10], v =>
+    tr(`+${v * 5}% силы коронного приёма и +${v} энергии в секунду`, `+${v * 5}% ultimate power and +${v} energy per second`)),
+  poison: school(tr('Отрава', 'Poison'), '#c5f432', [[2, .1], [4, .2], [6, .3], [8, .35], [10, .4]], ([n, dt]) =>
+    tr(`+${n} яда при наложении, интервал урона короче на ${dt} с`, `+${n} poison per application, damage interval shortened by ${dt} s`)),
+  frost: school(tr('Стужа', 'Frost'), '#65e4ff', [8, 16, 24, 32, 40], v =>
+    tr(`+${v}% инея, с Пылом в матче +${v * 1.5}%`, `+${v}% frost, or +${v * 1.5}% if Fury is in the match`)),
+  shield: school(tr('Заслон', 'Barrier'), '#6da6ff', [2, 4, 6, 7, 8], v =>
+    tr(`+${v} защиты при получении заслона`, `+${v} defense when you gain barrier`)),
+  injury: school(tr('Разлом', 'Injury'), '#ff65aa', [2, 4, 6, 7, 8], v =>
+    tr(`+${v} уязвимости при наложении`, `+${v} Injury per application`)),
+  ward: school(tr('Стражи', 'Wards'), '#ffbc60', [1, 2, 3, 4, 5], v =>
+    tr(`+${8 * v}% здоровья стражей, интервал короче на ${v / 10} с`, `+${8 * v}% ward health, ward interval shortened by ${v / 10} s`)),
+  fury: school(tr('Пыл', 'Fury'), '#ff823e', [8, 16, 24, 32, 40], v =>
+    tr(`+${v}% пыла, со Стужей в матче +${v * 1.5}%`, `+${v}% fury, or +${v * 1.5}% if Frost is in the match`)),
+  chaos: school(tr('Разлад', 'Chaos'), '#f27aff', [1, 2, 3, 4, 5], v =>
+    tr(`+${15 * v} разлада в начале боя, +${20 * v} урона разладом`, `+${15 * v} chaos at the start of combat, +${20 * v} chaos damage`)),
 };
 
 // Ослабление и доли источников считаются по полному запасу, урон — по эффективным дозам.

@@ -3,20 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>Арена чемпионов</title>
-<meta name="claude:search" content="Арена чемпионов — браузерная фэнтези-игра на русском языке в духе Dota 2 Auto Gladiators. Игрок выбирает одного из пятнадцати героев с уникальными способностями, сильными и слабыми сторонами, покупает приёмы восьми школ, выбирает таланты, собирает реликвии и смотрит автоматические 3D-поединки с магическими эффектами против семи соперников, поднимается по лигам. Подходит для компьютера и телефона. Жанр: auto battler, арена героев, roguelike-сборки.">
+<script>
+  try {
+    if (localStorage.getItem('iron-sand-language') === 'en') {
+      document.documentElement.lang = 'en';
+      document.title = 'Arena Champions';
+    }
+  } catch {}
+</script>
+<meta name="claude:search" content="Арена чемпионов — браузерная фэнтези-игра на русском и английском языках в духе Dota 2 Auto Gladiators. Игрок выбирает одного из пятнадцати героев с уникальными способностями, сильными и слабыми сторонами, покупает приёмы восьми школ, выбирает таланты, собирает реликвии и смотрит автоматические 3D-поединки с магическими эффектами против семи соперников, поднимается по лигам. Подходит для компьютера и телефона. Жанр: auto battler, арена героев, roguelike-сборки.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="preload" href="assets/fonts/philosopher-700-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/game.css?v=trials">
-<link rel="stylesheet" href="css/schools.css?v=round8">
+<link rel="stylesheet" href="css/schools.css?v=languages">
 <link rel="stylesheet" href="css/standings.css?v=winhit">
 <link rel="stylesheet" href="css/draft.css?v=duel2">
 <link rel="stylesheet" href="css/handbook.css">
 <link rel="stylesheet" href="css/scout.css">
 <link rel="stylesheet" href="css/economy.css">
 <link rel="stylesheet" href="css/recap.css?v=meter3">
-<link rel="stylesheet" href="css/hero.css?v=spellart">
-<link rel="stylesheet" href="css/shop.css?v=glyphs">
-<link rel="stylesheet" href="css/overview.css?v=itemtips">
+<link rel="stylesheet" href="css/hero.css?v=stats">
+<link rel="stylesheet" href="css/shop.css?v=languages">
+<link rel="stylesheet" href="css/overview.css?v=languages">
 </head>
 <body>
 <canvas id="view" aria-label="Арена"></canvas>
@@ -29,6 +37,12 @@
 <section id="load"><div><h1>Арена чемпионов</h1><p id="loadt">Зажигаем руны арены</p><div class="bar"><i id="loadb"></i></div>
 <p><a class="b" href="?lite=1" id="lite" hidden>Запустить с простой графикой</a></p></div></section>
 <script>
+  if (document.documentElement.lang === 'en') {
+    document.querySelector('#view').setAttribute('aria-label', 'Arena');
+    document.querySelector('#load h1').textContent = document.title;
+    document.querySelector('#loadt').textContent = 'Lighting the arena runes';
+    document.querySelector('#lite').textContent = 'Start with low graphics';
+  }
   setTimeout(() => {
     if (!document.querySelector('#load').classList.contains('off')) document.querySelector('#lite').hidden = false;
   }, 6000);
@@ -36,28 +50,29 @@
 <script type="importmap">{"imports":{
   "three":"./lib/three.module.min.js",
   "./js/emblems.js":"./js/emblems.js?v=spellart",
-  "./js/runes.js":"./js/runes.js?v=round8",
-  "./js/sim.js":"./js/sim.js?v=saves",
-  "./js/data.js":"./js/data.js?v=overflow",
-  "./js/heroes.js":"./js/heroes.js?v=venom",
-  "./js/commons.js":"./js/commons.js?v=round8",
-  "./js/arts.js":"./js/arts.js?v=saves",
-  "./js/rituals.js":"./js/rituals.js?v=saves",
-  "./js/schools.js":"./js/schools.js?v=overflow"
+  "./js/meta.js":"./js/meta.js?v=languages",
+  "./js/runes.js":"./js/runes.js?v=languages",
+  "./js/sim.js":"./js/sim.js?v=stats",
+  "./js/data.js":"./js/data.js?v=languages",
+  "./js/heroes.js":"./js/heroes.js?v=languages",
+  "./js/commons.js":"./js/commons.js?v=languages",
+  "./js/arts.js":"./js/arts.js?v=languages",
+  "./js/rituals.js":"./js/rituals.js?v=languages",
+  "./js/schools.js":"./js/schools.js?v=languages"
 }}</script>
 <link rel="modulepreload" href="lib/three.module.min.js">
-<link rel="modulepreload" href="js/stage.js?v=duel2">
+<link rel="modulepreload" href="js/stage.js?v=languages">
 <link rel="modulepreload" href="js/rig.js">
 <link rel="modulepreload" href="js/arena.js">
 <link rel="modulepreload" href="js/fx.js">
 <link rel="modulepreload" href="js/materials.js">
 <link rel="modulepreload" href="js/cape.js">
-<link rel="modulepreload" href="js/data.js?v=overflow">
-<link rel="modulepreload" href="js/heroes.js?v=venom">
-<link rel="modulepreload" href="js/runes.js?v=round8">
-<link rel="modulepreload" href="js/match.js?v=winhit">
-<link rel="modulepreload" href="js/sim.js?v=saves">
-<link rel="modulepreload" href="js/meta.js">
+<link rel="modulepreload" href="js/data.js?v=languages">
+<link rel="modulepreload" href="js/heroes.js?v=languages">
+<link rel="modulepreload" href="js/runes.js?v=languages">
+<link rel="modulepreload" href="js/match.js?v=languages">
+<link rel="modulepreload" href="js/sim.js?v=stats">
+<link rel="modulepreload" href="js/meta.js?v=languages">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="preload" as="image" href="assets/tex/ground.webp" crossorigin>
 <link rel="preload" as="image" href="assets/tex/gnrm_s.webp" crossorigin>
@@ -80,6 +95,6 @@
 <link rel="preload" as="fetch" href="assets/m/p_crystal.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/m/p_anr.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/m/p_and.json" crossorigin>
-<script type="module" src="js/main.js?v=saves" onerror="document.getElementById('loadt').textContent='Не удалось загрузить файлы игры. Обновите страницу.'"></script>
+<script type="module" src="js/main.js?v=languages" onerror="document.getElementById('loadt').textContent=document.documentElement.lang === 'en' ? 'Could not load game files. Refresh the page.' : 'Не удалось загрузить файлы игры. Обновите страницу.'"></script>
 </body>
 </html>

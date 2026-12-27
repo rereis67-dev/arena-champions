@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 import { FIGHTERS, MAX_TECH_LEVEL, RARITY, RELICS, SCHOOLS, SCHOOL_RULE, BAN_RULE, TECHS, TIERN, relicText, techText } from './data.js';
 import { RUNES, LANDS } from './runes.js';
 import { EVENTS } from './meta.js';
@@ -5,23 +6,23 @@ import { schoolTier } from './sim.js';
 import { emblem } from './emblems.js';
 
 const chapters = {
-  techs: 'Приёмы', schools: 'Школы', heroes: 'Герои', relics: 'Реликвии',
-  runes: 'Руны', lands: 'Земли', events: 'События',
+  techs: tr('Приёмы', 'Spells'), schools: tr('Школы', 'Schools'), heroes: tr('Герои', 'Heroes'), relics: tr('Реликвии', 'Relics'),
+  runes: tr('Руны', 'Runes'), lands: tr('Земли', 'Lands'), events: tr('События', 'Events'),
 };
 export const schoolNotes = {
-  attack: 'Скорость атаки определяет частоту обычных ударов.',
-  evasion: 'Уклонение снижает физический урон на 60% до бонусов. От чистого урона уклониться нельзя.',
-  crit: 'Обычный крит наносит 150% физического урона. Чистый урон не бывает критическим.',
-  health: 'При нулевом здоровье герой погибает. Мастерство школы ускоряет срабатывание её периодических приёмов.',
-  healing: 'Лечение восстанавливает здоровье. Если школа не выбрана для матча, лечение слабее на 30%.',
-  ultimate: 'Когда энергия заполнена, герой автоматически применяет коронный приём.',
-  poison: 'Яд срабатывает раз в секунду до ускорений. Первые 60 доз дают по 1 урону, остальные — по 0,25. Предел — 150 базового урона за срабатывание до усилений и сопротивлений. Затем исчезает 30% всех доз.',
-  frost: 'Иней замедляет атаки и набор энергии, гасит пыл. Каждую секунду тает 30% инея.',
-  shield: 'Каждая единица заслона снижает получаемый урон на 1. После срабатывания исчезает 30% заслона. Заслон и уязвимость погашают друг друга. Обычный щит героя отдельно поглощает урон.',
-  injury: 'Каждая единица уязвимости увеличивает получаемый урон на 1. После срабатывания исчезает 30% уязвимости. Уязвимость и заслон погашают друг друга.',
-  ward: 'Призванный страж берёт на себя половину урона и атакует каждые 1,5 с. Базовое здоровье — 100, атака — 20.',
-  fury: 'Пыл ускоряет атаки и набор энергии, гасит иней. Каждую секунду исчезает 30% пыла.',
-  chaos: 'При накоплении 100 очков разлада враг получает 60 урона до бонусов, а счётчик обнуляется.',
+  attack: tr('Скорость атаки определяет частоту обычных ударов.', 'Attack speed determines how often you make basic attacks.'),
+  evasion: tr('Уклонение снижает физический урон на 60% до бонусов. От чистого урона уклониться нельзя.', 'Dodging reduces physical damage by 60% before bonuses. True damage cannot be dodged.'),
+  crit: tr('Обычный крит наносит 150% физического урона. Чистый урон не бывает критическим.', 'A standard crit deals 150% physical damage. True damage cannot crit.'),
+  health: tr('При нулевом здоровье герой погибает. Мастерство школы ускоряет срабатывание её периодических приёмов.', 'A hero dies at zero health. School mastery makes its periodic spells trigger more often.'),
+  healing: tr('Лечение восстанавливает здоровье. Если школа не выбрана для матча, лечение слабее на 30%.', 'Healing restores health. If this school is not selected for the match, healing is 30% weaker.'),
+  ultimate: tr('Когда энергия заполнена, герой автоматически применяет коронный приём.', 'At full energy, the hero automatically uses their ultimate.'),
+  poison: tr('Яд срабатывает раз в секунду до ускорений. Первые 60 доз дают по 1 урону, остальные — по 0,25. Предел — 150 базового урона за срабатывание до усилений и сопротивлений. Затем исчезает 30% всех доз.', 'Poison triggers once per second before speed bonuses. The first 60 stacks deal 1 damage each, and each additional stack deals 0.25. Base damage is capped at 150 per tick before bonuses and resistances. Then 30% of all stacks expire.'),
+  frost: tr('Иней замедляет атаки и набор энергии, гасит пыл. Каждую секунду тает 30% инея.', 'Frost slows attacks and energy gain, and cancels out fury. Each second, 30% of frost melts away.'),
+  shield: tr('Каждая единица заслона снижает получаемый урон на 1. После срабатывания исчезает 30% заслона. Заслон и уязвимость погашают друг друга. Обычный щит героя отдельно поглощает урон.', 'Each point of barrier reduces incoming damage by 1. After it triggers, 30% of the barrier expires. Barrier and Injury cancel each other out. A hero’s regular shield absorbs damage separately.'),
+  injury: tr('Каждая единица уязвимости увеличивает получаемый урон на 1. После срабатывания исчезает 30% уязвимости. Уязвимость и заслон погашают друг друга.', 'Each point of Injury increases incoming damage by 1. After it triggers, 30% of Injury expires. Injury and barrier cancel each other out.'),
+  ward: tr('Призванный страж берёт на себя половину урона и атакует каждые 1,5 с. Базовое здоровье — 100, атака — 20.', 'A summoned ward takes half of incoming damage and attacks every 1.5 s. It starts with 100 health and 20 attack.'),
+  fury: tr('Пыл ускоряет атаки и набор энергии, гасит иней. Каждую секунду исчезает 30% пыла.', 'Fury speeds up attacks and energy gain, and cancels out frost. Each second, 30% of fury expires.'),
+  chaos: tr('При накоплении 100 очков разлада враг получает 60 урона до бонусов, а счётчик обнуляется.', 'At 100 chaos, the enemy takes 60 damage before bonuses and the counter resets to zero.'),
 };
 const normalize = s => s.toLowerCase().replaceAll('ё', 'е').trim();
 const tierName = i => TIERN[i] || 'I';
@@ -41,23 +42,24 @@ export function schoolProgress(school, points = 0) {
 export function handbook({ open, ic, pt, g }) {
   const p = g?.me;
   const absent = id => g?.sch && !g.sch.includes(id);
+  const locked = tr(' · закрыто в этом матче', ' · unavailable in this match');
   let chapter = 'techs';
   open(`<section class="handbook">
-    <h2>Справочник</h2>
+    <h2>${tr('Справочник', 'Handbook')}</h2>
     <div class="hb-tools">
-      <nav aria-label="Разделы справочника">${Object.entries(chapters).map(([id, name]) =>
+      <nav aria-label="${tr('Разделы справочника', 'Handbook chapters')}">${Object.entries(chapters).map(([id, name]) =>
         `<button data-chapter="${id}" aria-pressed="${id === chapter}">${name}</button>`).join('')}</nav>
       <div class="hb-filters">
-        <input type="search" placeholder="Название или эффект" aria-label="Поиск по разделу">
-        <select name="school" aria-label="Школа"><option value="">Все школы</option>
-          ${g?.sch ? '<option value="pool">Школы матча</option>' : ''}${options(SCHOOLS)}</select>
-        <select name="rarity" aria-label="Редкость"><option value="">Любая редкость</option>${options(RARITY)}</select>
-        <select name="level" aria-label="Уровень приёма">${Array.from({ length: MAX_TECH_LEVEL }, (_, i) =>
-          `<option value="${i + 1}">Ур. ${i + 1}</option>`).join('')}</select>
-        <select name="tier" aria-label="Ступень реликвии" hidden>${TIERN.map((_, i) =>
-          `<option value="${i}">Ступень ${tierName(i)}</option>`).join('')}</select>
+        <input type="search" placeholder="${tr('Название или эффект', 'Name or effect')}" aria-label="${tr('Поиск по разделу', 'Search this chapter')}">
+        <select name="school" aria-label="${tr('Школа', 'School')}"><option value="">${tr('Все школы', 'All schools')}</option>
+          ${g?.sch ? `<option value="pool">${tr('Школы матча', 'Schools in this match')}</option>` : ''}${options(SCHOOLS)}</select>
+        <select name="rarity" aria-label="${tr('Редкость', 'Rarity')}"><option value="">${tr('Любая редкость', 'Any rarity')}</option>${options(RARITY)}</select>
+        <select name="level" aria-label="${tr('Уровень приёма', 'Spell level')}">${Array.from({ length: MAX_TECH_LEVEL }, (_, i) =>
+          `<option value="${i + 1}">${tr('Ур.', 'Lv.')} ${i + 1}</option>`).join('')}</select>
+        <select name="tier" aria-label="${tr('Ступень реликвии', 'Relic tier')}" hidden>${TIERN.map((_, i) =>
+          `<option value="${i}">${tr('Ступень', 'Tier')} ${tierName(i)}</option>`).join('')}</select>
       </div>
-      <div class="hb-summary"><span role="status"></span><button data-reset>Сбросить</button></div>
+      <div class="hb-summary"><span role="status"></span><button data-reset>${tr('Сбросить', 'Reset')}</button></div>
     </div>
     <div class="hb-list"></div>
   </section>`);
@@ -85,44 +87,45 @@ export function handbook({ open, ic, pt, g }) {
         if (!t.schools.some(fits) || (rarity.value && +rarity.value !== t.r)) continue;
         const r = RARITY[t.r], own = p?.techs[t.id], lv = Math.min(t.max, +level.value);
         const names = t.schools.map(schoolName).join(' / ');
-        const gain = `+${r.points} очк.${t.schools.length > 1 ? ' каждой школе' : ''}`;
-        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ур. ${lv}/${t.max} · ${r.cost} зол. · ${gain}${r.unlock ? ` · с ур. школы ${r.unlock}` : ''}${t.schools.some(absent) ? ' · закрыто в этом матче' : ''}`,
-          techText(t, lv), own ? `Изучено · ур. ${own}/${t.max}` : '', SCHOOLS[t.school].color);
+        const gain = `+${r.points} ${tr('очк.', r.points === 1 ? 'point' : 'points')}${t.schools.length > 1 ? tr(' каждой школе', ' per school') : ''}`;
+        const unlock = r.unlock ? ` · ${tr('с ур. школы', 'requires school level')} ${r.unlock}` : '';
+        add(ic(t.id, lv, '', r.color), t.name, `${names} · ${r.name} · ${tr('ур.', 'Lv.')} ${lv}/${t.max} · ${r.cost} ${tr('зол.', 'gold')} · ${gain}${unlock}${t.schools.some(absent) ? locked : ''}`,
+          techText(t, lv), own ? `${tr('Изучено · ур.', 'Learned · Lv.')} ${own}/${t.max}` : '', SCHOOLS[t.school].color);
       }
     } else if (chapter === 'schools') {
       for (const [id, s] of Object.entries(SCHOOLS)) {
         const points = p?.schoolPoints[id] || 0, active = absent(id) ? 0 : schoolTier(id, points);
         const bonuses = s.at.map((at, i) => `<div class="hb-bonus"><b>${at}</b>
-          <span>Ур. ${i + 1}: ${s.bonus[i]}${active === i + 1 ? ' <strong>· активно</strong>' : ''}</span></div>`).join('');
+          <span>${tr('Ур.', 'Lv.')} ${i + 1}: ${s.bonus[i]}${active === i + 1 ? ` <strong>· ${tr('активно', 'active')}</strong>` : ''}</span></div>`).join('');
         add(emblem(id), s.name,
-          p ? `${schoolProgress(s, points)} · ур. ${active}${absent(id) ? ' · закрыто в этом матче' : ''}` : 'Очки школы и бонусы', schoolNotes[id] + bonuses, '', s.color);
+          p ? `${schoolProgress(s, points)} · ${tr('ур.', 'Lv.')} ${active}${absent(id) ? locked : ''}` : tr('Очки школы и бонусы', 'School points and bonuses'), schoolNotes[id] + bonuses, '', s.color);
       }
     } else if (chapter === 'heroes') {
       for (const f of FIGHTERS) {
         const id = f.love[0];
-        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>Любимая школа: ${schoolName(id)}${absent(id) ? ' · закрыто в этом матче' : ''}</b><br>${f.affinity || f.title}`,
-          p?.fighter === f.id ? 'Ваш герой' : '', SCHOOLS[id].color);
+        if (fits(id)) add(pt(f.id), f.name, f.role, `<b>${tr('Любимая школа', 'Favorite school')}: ${schoolName(id)}${absent(id) ? locked : ''}</b><br>${f.affinity || f.title}`,
+          p?.fighter === f.id ? tr('Ваш герой', 'Your hero') : '', SCHOOLS[id].color);
       }
     } else if (chapter === 'relics') {
       for (const r of RELICS) {
         const k = +tier.value, flat = r.id === 'nail' || r.id === 'medal';
         if (flat && k) continue;
         const owned = p?.relics.includes(r.id);
-        add(ic(r.id), r.name, flat ? 'Без усиления' : `Ступень ${tierName(k)}`, relicText(r, k),
-          owned ? 'У вас' + (flat ? '' : ` · ${tierName(p.rt?.[r.id] || 0)}`) : '');
+        add(ic(r.id), r.name, flat ? tr('Без усиления', 'Cannot be upgraded') : `${tr('Ступень', 'Tier')} ${tierName(k)}`, relicText(r, k),
+          owned ? tr('У вас', 'Owned') + (flat ? '' : ` · ${tierName(p.rt?.[r.id] || 0)}`) : '');
       }
     } else if (chapter === 'events') {
       for (const [id, e] of Object.entries(EVENTS)) {
-        add(`<svg viewBox="0 0 24 24" aria-hidden="true">${e.i}</svg>`, e.name, 'На один раунд', e.d,
-          g?.env === id ? 'В этом раунде' : '', e.c);
+        add(`<svg viewBox="0 0 24 24" aria-hidden="true">${e.i}</svg>`, e.name, tr('На один раунд', 'Lasts one round'), e.d,
+          g?.env === id ? tr('В этом раунде', 'This round') : '', e.c);
       }
     } else if (chapter === 'runes') {
-      for (const r of RUNES) add(ic(r.i), r.name, `${r.cost} зол.`, r.d, p?.rune === r.id ? 'В лавке' : '', '#bb9df7');
+      for (const r of RUNES) add(ic(r.i), r.name, `${r.cost} ${tr('зол.', 'gold')}`, r.d, p?.rune === r.id ? tr('В лавке', 'In the shop') : '', '#bb9df7');
     } else {
-      for (const l of LANDS) add(ic(l.i), l.name, 'Для всех бойцов', l.d, g?.land === l.id ? 'Земля матча' : '', '#6ebfb5');
+      for (const l of LANDS) add(ic(l.i), l.name, tr('Для всех бойцов', 'Applies to all fighters'), l.d, g?.land === l.id ? tr('Земля матча', 'Land for this match') : '', '#6ebfb5');
     }
     find('[role=status]').textContent = `${chapters[chapter]} · ${results.length}`;
-    list.innerHTML = results.join('') || '<p>Ничего не найдено. Измените запрос или сбросьте фильтры.</p>';
+    list.innerHTML = results.join('') || `<p>${tr('Ничего не найдено. Измените запрос или сбросьте фильтры.', 'No results. Change your search or reset the filters.')}</p>`;
     find('.hb-rule')?.remove();
     if (chapter === 'schools') list.insertAdjacentHTML('beforebegin', `<p class="hb-rule">${BAN_RULE} ${SCHOOL_RULE}</p>`);
     panel.parentElement.scrollTop = 0;
